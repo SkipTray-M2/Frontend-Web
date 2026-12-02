@@ -1,0 +1,35 @@
+export type UserRole =
+  | 'SUPER_ADMIN'
+  | 'UNI_ADMIN'
+  | 'CANTEEN_ADMIN'
+  | 'STAFF'
+  | 'STUDENT'
+  | 'TEACHER';
+
+export type OrderStatus =
+  | 'PLACED'
+  | 'ACCEPTED'
+  | 'PREPARING'
+  | 'READY'
+  | 'COLLECTED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'NO_SHOW';
+
+export type ProvisioningAuditAction =
+  | 'TENANT_CREATED'
+  | 'TENANT_STATUS_TOGGLED'
+  | 'TENANT_SETTINGS_UPDATED'
+  | 'UNI_ADMIN_PROVISIONED'
+  | 'CANTEEN_ADMIN_PROVISIONED'
+  | 'STAFF_PROVISIONED'
+  | 'STRIKES_RESET'
+  | 'PASSWORD_ROTATED';
+
+export type SecurityAuditActionType =
+  | 'OTP_GENERATED'
+  | 'VERIFICATION_SUCCESS'
+  | 'VERIFICATION_FAILED'
+  | 'OTP_LOCKED'
+  | 'MANUAL_LOCKOUT_RESET'
+  | 'COLLECTION_OVERRIDE';

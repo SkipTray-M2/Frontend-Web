@@ -1,0 +1,155 @@
+import { UserPlus } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { listUniAdmins } from '../../../api/accountsApi';
+import { listAllTenantsSummary } from '../../../api/tenantsApi';
+import {
+  Button,
+  Card,
+  CopyableField,
+  DataTable,
+  ErrorBanner,
+  SelectFilter,
+  StatusPill,
+  type TableColumn,
+} from '../../../components/ui';
+import { getErrorMessage } from '../../../core/api';
+import { formatAuditTimestamp, formatTenantDomain } from '../../../core/utils/formatters';
+import type { UniAdminDto } from '../../../types/accounts';
+import type { TenantDto } from '../../../types/tenants';
+import { ProvisionUniAdminModal } from '../components/ProvisionUniAdminModal';
+
+export function AdminsPage() {
+  const [tenantFilter, setTenantFilter] = useState('');
+  const [tenants, setTenants] = useState<TenantDto[]>([]);
+  const [admins, setAdmins] = useState<UniAdminDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const loadData = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const [adminRes, tenantList] = await Promise.all([
+          listUniAdmins(tenantFilter || undefined, signal),
+          listAllTenantsSummary(signal),
+        ]);
+        setAdmins(adminRes.results);
+        setTenants(tenantList);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setError(getErrorMessage(err, 'Failed to load University Admins.'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [tenantFilter],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadData(controller.signal);
+    return () => controller.abort();
+  }, [loadData]);
+
+  const columns: TableColumn<UniAdminDto>[] = [
+    {
+      key: 'name',
+      header: 'Admin Name',
+      render: (row) => <span className="font-medium text-slate-900">{row.name}</span>,
+    },
+    {
+      key: 'email',
+      header: 'Email',
+      render: (row) => <CopyableField value={row.email} compact monospace={false} />,
+    },
+    {
+      key: 'tenant',
+      header: 'University',
+      render: (row) => (
+        <div>
+          <p className="text-slate-900">{row.tenant_name}</p>
+          <p className="font-mono text-xs text-slate-500">{formatTenantDomain(row.tenant_slug)}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'rotation',
+      header: 'Credential Status',
+      render: (row) => (
+        <StatusPill
+          label={row.must_change_password ? 'Pending Rotation' : 'Active'}
+          tone={row.must_change_password ? 'amber' : 'emerald'}
+        />
+      ),
+    },
+    {
+      key: 'created_at',
+      header: 'Provisioned At',
+      render: (row) => (
+        <span className="text-xs text-slate-600 tabular-nums">
+          {formatAuditTimestamp(row.created_at)}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">University Admins</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Cross-tenant directory of UNI_ADMIN accounts and first-login password rotation status.
+          </p>
+        </div>
+        <Button
+          variant="primary"
+          onClick={() => setModalOpen(true)}
+          icon={<UserPlus className="h-4 w-4" aria-hidden="true" />}
+        >
+          Provision Uni Admin
+        </Button>
+      </div>
+
+      {error && (
+        <ErrorBanner
+          title="Unable to Load University Admins"
+          message={error}
+          onRetry={() => void loadData()}
+        />
+      )}
+
+      <Card>
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-5 py-3.5">
+          <SelectFilter
+            id="admins-tenant-filter"
+            value={tenantFilter}
+            onChange={setTenantFilter}
+            placeholder="All Universities"
+            options={tenants.map((t) => ({ value: t.id, label: t.name }))}
+            className="w-full max-w-xs"
+          />
+        </div>
+
+        <DataTable
+          columns={columns}
+          rows={admins}
+          rowKey={(row) => row.id}
+          loading={loading}
+          emptyVariant="admins"
+          emptyTitle="No University Admins found"
+          emptyDescription="Provision a University Admin for an active tenant to get started."
+        />
+      </Card>
+
+      <ProvisionUniAdminModal
+        open={modalOpen}
+        tenants={tenants}
+        onClose={() => setModalOpen(false)}
+        onProvisioned={() => void loadData()}
+      />
+    </div>
+  );
+}

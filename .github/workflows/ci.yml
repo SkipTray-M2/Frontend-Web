@@ -1,0 +1,98 @@
+name: CI — Build, Lint & Test
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-build:
+    name: Typecheck, Lint, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run tests (if configured)
+        run: npm test --if-present
+
+      - name: Build production bundle
+        env:
+          VITE_USE_MOCKS: 'false'
+        run: npm run build
+
+      - name: Verify web essentials and bundle hygiene
+        shell: bash
+        run: |
+          test -f dist/index.html
+          test -f dist/robots.txt
+          test -f dist/sitemap.xml
+          test -f dist/favicon.svg
+
+          if grep -rn "mock-super-admin-token" dist/assets/*.js; then
+            echo "ERROR: Mock auth fixtures leaked into production dist/"
+            exit 1
+          fi
+
+          if git ls-files | grep -E '^\.env($|\.)' | grep -v '^\.env\.example$'; then
+            echo "ERROR: Tracked .env file detected in repository"
+            exit 1
+          fi
+
+          if grep -rn "service_role" src/; then
+            echo "ERROR: service_role reference detected in frontend src/"
+            exit 1
+          fi
+
+      - name: Upload production dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-bundle
+          path: dist/
+          retention-days: 7
+
+  dependency-audit:
+    name: Dependency Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit high and critical vulnerabilities
+        run: npm run audit:deps
