@@ -68,7 +68,7 @@ export function updateTenantSettings(
   payload: UpdateTenantSettingsRequest,
 ): Promise<TenantSettingsDto> {
   return apiRequest<TenantSettingsDto>(`/api/v1/tenants/${tenantId}/settings`, {
-    method: 'PUT',
+    method: 'PATCH',
     body: payload,
   });
 }

@@ -62,7 +62,7 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
     try {
       const updated = await updateTenantSettings(tenant.id, {
         display_name: displayName.trim(),
-        logo_url: logoUrl.trim() || null,
+        ...(logoUrl.trim() ? { logo_url: logoUrl.trim() } : {}),
         primary_color: primaryColor.toUpperCase(),
         timezone: timezone.trim(),
       });

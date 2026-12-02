@@ -534,7 +534,7 @@ export function createMockTransport(): ApiTransport {
       }
 
       const settingsMatch = /^\/api\/v1\/tenants\/([^/]+)\/settings$/.exec(path);
-      if (settingsMatch && method === 'PUT') {
+      if (settingsMatch && method === 'PATCH') {
         const tenant = tenants.find((t) => t.id === settingsMatch[1]);
         if (!tenant) throw normalizeApiError(404, { error: 'Tenant not found.' });
         const payload = options.body as UpdateTenantSettingsRequest;

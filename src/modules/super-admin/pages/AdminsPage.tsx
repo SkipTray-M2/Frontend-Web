@@ -26,22 +26,28 @@ export function AdminsPage() {
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    listAllTenantsSummary(controller.signal)
+      .then(setTenants)
+      .catch(() => {
+        // Non-blocking: admin directory still renders while tenant filter options load.
+      });
+    return () => controller.abort();
+  }, []);
+
   const loadData = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
       setError(null);
       try {
-        const [adminRes, tenantList] = await Promise.all([
-          listUniAdmins(tenantFilter || undefined, signal),
-          listAllTenantsSummary(signal),
-        ]);
-        setAdmins(adminRes.results);
-        setTenants(tenantList);
+        const adminRes = await listUniAdmins(tenantFilter || undefined, signal);
+        if (!signal?.aborted) setAdmins(adminRes.results);
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
         setError(getErrorMessage(err, 'Failed to load University Admins.'));
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
     },
     [tenantFilter],
@@ -52,6 +58,8 @@ export function AdminsPage() {
     void loadData(controller.signal);
     return () => controller.abort();
   }, [loadData]);
+
+  const tenantById = new Map(tenants.map((t) => [t.id, t]));
 
   const columns: TableColumn<UniAdminDto>[] = [
     {
@@ -67,12 +75,20 @@ export function AdminsPage() {
     {
       key: 'tenant',
       header: 'University',
-      render: (row) => (
-        <div>
-          <p className="text-slate-900">{row.tenant_name}</p>
-          <p className="font-mono text-xs text-slate-500">{formatTenantDomain(row.tenant_slug)}</p>
-        </div>
-      ),
+      render: (row) => {
+        const tenant = tenantById.get(row.tenant_id);
+        const tenantDisplayName =
+          tenant?.settings.display_name || row.tenant_name || tenant?.name || row.tenant_id || '—';
+        const tenantSlug = row.tenant_slug || tenant?.slug;
+        return (
+          <div>
+            <p className="text-slate-900">{tenantDisplayName}</p>
+            {tenantSlug && (
+              <p className="font-mono text-xs text-slate-500">{formatTenantDomain(tenantSlug)}</p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'rotation',

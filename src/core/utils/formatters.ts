@@ -1,4 +1,5 @@
-export function formatAuditTimestamp(iso: string): string {
+export function formatAuditTimestamp(iso?: string | null): string {
+  if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat('en-IN', {
@@ -12,7 +13,8 @@ export function formatAuditTimestamp(iso: string): string {
   }).format(date);
 }
 
-export function formatTenantDomain(slug: string): string {
+export function formatTenantDomain(slug?: string | null): string {
+  if (!slug) return '—';
   return `${slug}.skiptray.com`;
 }
 

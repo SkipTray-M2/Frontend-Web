@@ -160,7 +160,7 @@ export function OnboardUniversityModal({
           name: name.trim(),
           slug: slug.trim(),
           display_name: displayName.trim(),
-          logo_url: logoUrl.trim() || null,
+          ...(logoUrl.trim() ? { logo_url: logoUrl.trim() } : {}),
           primary_color: primaryColor.toUpperCase(),
           timezone: timezone.trim(),
         });

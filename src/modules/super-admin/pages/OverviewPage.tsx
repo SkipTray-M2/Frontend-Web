@@ -26,12 +26,12 @@ export function OverviewPage() {
     setError(null);
     try {
       const data = await getPlatformMetrics(signal);
-      setMetrics(data);
+      if (!signal?.aborted) setMetrics(data);
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
       setError(getErrorMessage(err, 'Failed to load platform metrics.'));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
@@ -110,8 +110,8 @@ export function OverviewPage() {
             <div className="divide-y divide-slate-200">
               {Array.from({ length: 5 }).map((_, idx) => (
                 <div key={idx} className="flex items-center justify-between gap-4 px-5 py-3.5">
-                  <div className="h-4 w-48 animate-pulse rounded bg-slate-200" />
-                  <div className="h-4 w-32 animate-pulse rounded bg-slate-200" />
+                  <div className="skeleton-sweep h-4 w-48 rounded" />
+                  <div className="skeleton-sweep h-4 w-32 rounded" />
                 </div>
               ))}
             </div>
