@@ -42,3 +42,47 @@ export interface ProvisionUniAdminResponse {
 }
 
 export type UniAdminListResponse = PaginatedResponse<UniAdminDto> | UniAdminDto[];
+
+export interface CompletePasswordSetupRequest {
+  new_password: string;
+}
+
+export interface ProvisionCanteenAdminRequest {
+  canteen_id: string;
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface ProvisionCanteenAdminResponse {
+  id: string;
+  name: string;
+  email: string;
+  role: 'CANTEEN_ADMIN';
+  tenant_id: string;
+  canteen_id: string;
+  must_change_password: true;
+  created_at: string;
+}
+
+export interface ConsumerStrikeDto {
+  user_id: string;
+  name: string;
+  id_number: string;
+  email: string;
+  role: 'STUDENT' | 'TEACHER';
+  strike_count: number;
+  suspended_until: string | null;
+  last_strike_at: string | null;
+  last_strike_reason?: string | null;
+}
+
+export interface StrikesQuery {
+  q?: string;
+  suspended_only?: boolean;
+  page?: number;
+}
+
+export interface ResetStrikesRequest {
+  reason: string;
+}

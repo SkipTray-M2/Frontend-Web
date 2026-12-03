@@ -13,5 +13,6 @@ export interface ApiErrorEnvelope {
   code?: string;
   active_orders_count?: number;
   active_count?: number;
+  attempts_remaining?: number;
   errors?: Record<string, string[] | string>;
 }

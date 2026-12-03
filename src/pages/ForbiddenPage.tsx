@@ -22,11 +22,12 @@ export function ForbiddenPage() {
             HTTP 403
           </p>
           <h1 className="mt-1 text-lg font-semibold text-slate-900">
-            403 — Platform Access Restricted
+            403 — Web Portal Access Restricted
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            Your account does not have permission to access this SkipTray web portal. Any active
-            session has been signed out.
+            Your account does not have permission to access this SkipTray web console. Students and
+            Teachers should sign in on the SkipTray Mobile App; active web sessions have been signed
+            out.
           </p>
           <div className="mt-6 flex justify-center">
             <Button
