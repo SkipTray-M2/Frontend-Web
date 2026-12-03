@@ -7,7 +7,7 @@ interface OnboardingCredentialCardProps {
   tenantSlug: string;
   adminName: string;
   email: string;
-  temporaryPassword: string;
+  temporaryPassword?: string;
 }
 
 export function OnboardingCredentialCard({
@@ -35,7 +35,13 @@ export function OnboardingCredentialCard({
       <div className="space-y-3">
         <CopyableField label="University Portal URL" value={portalUrl} />
         <CopyableField label="Institutional Email" value={email} />
-        <CopyableField label="Temporary Password" value={temporaryPassword} />
+        {temporaryPassword ? (
+          <CopyableField label="Temporary Password" value={temporaryPassword} />
+        ) : (
+          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            No temporary password was returned in the API response.
+          </p>
+        )}
       </div>
     </div>
   );

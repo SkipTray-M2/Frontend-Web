@@ -21,8 +21,6 @@ const DEFAULT_SETTINGS: TenantSettingsDto = {
   timezone: 'Asia/Kolkata',
 };
 
-const STORAGE_KEY = 'skiptray_tenant_slug';
-
 function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
   if (!isValidHexColor(hex)) return null;
   const clean = hex.slice(1);
@@ -88,35 +86,6 @@ function extractSubdomainSlug(hostname: string): string | null {
   return null;
 }
 
-function resolveInitialSlug(search: string): string | null {
-  const params = new URLSearchParams(search);
-  const querySlug = params.get('tenant')?.trim().toLowerCase() ?? '';
-  if (querySlug && isValidSlug(querySlug)) {
-    try {
-      sessionStorage.setItem(STORAGE_KEY, querySlug);
-    } catch {
-      // Ignore storage errors
-    }
-    return querySlug;
-  }
-
-  const subSlug = extractSubdomainSlug(window.location.hostname);
-  if (subSlug) {
-    return subSlug;
-  }
-
-  try {
-    const stored = sessionStorage.getItem(STORAGE_KEY);
-    if (stored && isValidSlug(stored)) {
-      return stored;
-    }
-  } catch {
-    // Ignore storage errors
-  }
-
-  return null;
-}
-
 interface TenantContextValue {
   tenantSlug: string | null;
   settings: TenantSettingsDto;
@@ -132,42 +101,45 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { status, profile } = useAuth();
 
-  const [tenantSlug, setTenantSlug] = useState<string | null>(() =>
-    resolveInitialSlug(window.location.search),
-  );
+  const subdomainSlug = useMemo(() => extractSubdomainSlug(window.location.hostname), []);
+  const [tenantSlug, setTenantSlug] = useState<string | null>(() => subdomainSlug);
   const [settings, setSettings] = useState<TenantSettingsDto>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(false);
 
   const isSuperAdminScope =
     profile?.role === 'SUPER_ADMIN' || location.pathname.startsWith('/super-admin');
 
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const querySlug = params.get('tenant')?.trim().toLowerCase() ?? '';
-    if (querySlug && isValidSlug(querySlug)) {
-      setTenantSlug(querySlug);
-      try {
-        sessionStorage.setItem(STORAGE_KEY, querySlug);
-      } catch {
-        // Ignore storage errors
-      }
-      return;
-    }
+  const isCampusRole =
+    status === 'authenticated' &&
+    profile !== null &&
+    (profile.role === 'UNI_ADMIN' ||
+      profile.role === 'STAFF' ||
+      profile.role === 'CANTEEN_ADMIN');
 
-    const subSlug = extractSubdomainSlug(window.location.hostname);
-    if (subSlug) {
-      setTenantSlug(subSlug);
-    }
-  }, [location.search]);
+  const profileTenantSlug = useMemo(() => {
+    const raw = profile?.tenant_slug?.trim().toLowerCase() ?? '';
+    return raw && isValidSlug(raw) ? raw : null;
+  }, [profile?.tenant_slug]);
 
   useEffect(() => {
     if (isSuperAdminScope) {
+      setTenantSlug(null);
       setActiveTenantSlug(null);
       applyCssThemeVariables(DEFAULT_SETTINGS.primary_color);
       return;
     }
-    setActiveTenantSlug(tenantSlug);
-  }, [isSuperAdminScope, tenantSlug]);
+
+    if (isCampusRole) {
+      if (profileTenantSlug) {
+        setTenantSlug(profileTenantSlug);
+        setActiveTenantSlug(profileTenantSlug);
+      }
+      return;
+    }
+
+    setTenantSlug(subdomainSlug);
+    setActiveTenantSlug(subdomainSlug);
+  }, [isSuperAdminScope, isCampusRole, profileTenantSlug, subdomainSlug]);
 
   const refreshTenantSettings = useCallback(async () => {
     if (isSuperAdminScope) {
@@ -176,34 +148,37 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const isCampusRole =
-      status === 'authenticated' &&
-      profile !== null &&
-      (profile.role === 'UNI_ADMIN' ||
-        profile.role === 'STAFF' ||
-        profile.role === 'CANTEEN_ADMIN');
+    if (status === 'loading') {
+      return;
+    }
 
-    if (!isCampusRole && !tenantSlug) {
+    const slugForRequest = isCampusRole ? profileTenantSlug : subdomainSlug;
+
+    if (!isCampusRole && !slugForRequest) {
       setSettings(DEFAULT_SETTINGS);
       applyCssThemeVariables(DEFAULT_SETTINGS.primary_color);
       return;
     }
 
+    if (isCampusRole && profileTenantSlug) {
+      setActiveTenantSlug(profileTenantSlug);
+    }
+
     setLoading(true);
     try {
-      const result = await getCurrentTenantSettings(tenantSlug, {
+      const result = await getCurrentTenantSettings(slugForRequest, {
         skipUnauthorizedRedirect: !isCampusRole,
       });
       setSettings(result);
       applyCssThemeVariables(result.primary_color);
-      if (result.slug && isValidSlug(result.slug)) {
-        setTenantSlug(result.slug);
-        setActiveTenantSlug(result.slug);
-        try {
-          sessionStorage.setItem(STORAGE_KEY, result.slug);
-        } catch {
-          // Ignore storage errors
-        }
+      const resolvedSlug =
+        profileTenantSlug ??
+        (result.slug && isValidSlug(result.slug.trim().toLowerCase())
+          ? result.slug.trim().toLowerCase()
+          : null);
+      if (isCampusRole && resolvedSlug) {
+        setTenantSlug(resolvedSlug);
+        setActiveTenantSlug(resolvedSlug);
       }
     } catch {
       // Keep default branding if unauthenticated or endpoint unavailable pre-login
@@ -214,7 +189,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [isSuperAdminScope, profile, status, tenantSlug]);
+  }, [isSuperAdminScope, isCampusRole, profileTenantSlug, status, subdomainSlug]);
 
   useEffect(() => {
     void refreshTenantSettings();
@@ -235,7 +210,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   );
 
   const isCampusBranded = useMemo(
-    () => !isSuperAdminScope && (Boolean(tenantSlug) || profile?.role === 'UNI_ADMIN' || profile?.role === 'STAFF' || profile?.role === 'CANTEEN_ADMIN'),
+    () =>
+      !isSuperAdminScope &&
+      (Boolean(tenantSlug) ||
+        profile?.role === 'UNI_ADMIN' ||
+        profile?.role === 'STAFF' ||
+        profile?.role === 'CANTEEN_ADMIN'),
     [isSuperAdminScope, profile?.role, tenantSlug],
   );
 

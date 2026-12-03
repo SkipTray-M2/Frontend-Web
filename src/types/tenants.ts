@@ -34,6 +34,10 @@ export interface UpdateTenantSettingsRequest {
   timezone: string;
 }
 
+export interface PatchSuperAdminTenantRequest {
+  tenant_settings: UpdateTenantSettingsRequest;
+}
+
 export interface ToggleTenantStatusRequest {
   is_active: boolean;
 }

@@ -19,6 +19,7 @@ export function listProvisioningAudit(
       action: query.action,
       page: query.page,
     },
+    omitTenantHeader: true,
     signal,
   });
 }
@@ -34,6 +35,7 @@ export function listSecurityAudit(
       action_type: query.action_type,
       page: query.page,
     },
+    omitTenantHeader: true,
     signal,
   });
 }
@@ -48,6 +50,7 @@ export function listStrikeAudit(
       action: query.action,
       page: query.page,
     },
+    omitTenantHeader: true,
     signal,
   });
 }

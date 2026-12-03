@@ -8,6 +8,18 @@ import {
   type RequestOptions,
 } from './transport';
 
+function isTenantHeaderExemptPath(path: string): boolean {
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return (
+    normalized === '/api/v1/super-admin' ||
+    normalized.startsWith('/api/v1/super-admin/') ||
+    normalized === '/api/v1/audit' ||
+    normalized.startsWith('/api/v1/audit/') ||
+    normalized === '/api/v1/auth/me' ||
+    normalized === '/api/v1/accounts/me'
+  );
+}
+
 function buildUrl(
   baseUrl: string,
   path: string,
@@ -41,7 +53,7 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
       if (session?.access_token) {
         headers['Authorization'] = `Bearer ${session.access_token}`;
       }
-      if (!options.omitTenantHeader) {
+      if (!options.omitTenantHeader && !isTenantHeaderExemptPath(path)) {
         const tenantSlug = options.tenantSlug ?? getActiveTenantSlug();
         if (tenantSlug) {
           headers['X-Tenant-Slug'] = tenantSlug;

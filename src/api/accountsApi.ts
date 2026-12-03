@@ -15,7 +15,10 @@ import type {
 import type { PaginatedResponse } from '../types/common';
 
 export function getMe(signal?: AbortSignal): Promise<MeProfileDto> {
-  return apiRequest<MeProfileDto>('/api/v1/accounts/me', { signal });
+  return apiRequest<MeProfileDto>('/api/v1/accounts/me', {
+    omitTenantHeader: true,
+    signal,
+  });
 }
 
 export function completePasswordSetup(
@@ -27,37 +30,65 @@ export function completePasswordSetup(
   });
 }
 
+function normalizeUniAdmin(raw: UniAdminDto): UniAdminDto {
+  return {
+    ...raw,
+    name: raw.name || raw.full_name || '',
+  };
+}
+
+export interface ListUniAdminsParams {
+  tenantId?: string;
+  page?: number;
+}
+
 export async function listUniAdmins(
-  tenantId?: string,
+  params: ListUniAdminsParams = {},
   signal?: AbortSignal,
 ): Promise<PaginatedResponse<UniAdminDto>> {
-  const response = await apiRequest<UniAdminListResponse>('/api/v1/accounts/uni-admins', {
-    query: tenantId ? { tenant_id: tenantId } : undefined,
+  const endpoint = params.tenantId
+    ? `/api/v1/super-admin/tenants/${params.tenantId}/uni-admins`
+    : '/api/v1/accounts/uni-admins';
+  const response = await apiRequest<UniAdminListResponse>(endpoint, {
+    query: params.page ? { page: params.page } : undefined,
     omitTenantHeader: true,
     signal,
   });
 
   if (Array.isArray(response)) {
+    const normalized = response.map(normalizeUniAdmin);
     return {
-      count: response.length,
+      count: normalized.length,
       next: null,
       previous: null,
-      page: 1,
-      page_size: response.length || 20,
-      results: response,
+      page: params.page ?? 1,
+      page_size: normalized.length || 20,
+      results: normalized,
     };
   }
-  return response;
+  return {
+    ...response,
+    results: response.results.map(normalizeUniAdmin),
+  };
 }
 
 export function provisionUniAdmin(
+  tenantId: string,
   payload: ProvisionUniAdminRequest,
 ): Promise<ProvisionUniAdminResponse> {
-  return apiRequest<ProvisionUniAdminResponse>('/api/v1/accounts/provision-uni-admin', {
-    method: 'POST',
-    body: payload,
-    omitTenantHeader: true,
-  });
+  const body: ProvisionUniAdminRequest = {
+    email: payload.email,
+    full_name: payload.full_name,
+    ...(payload.password ? { password: payload.password } : {}),
+  };
+  return apiRequest<ProvisionUniAdminResponse>(
+    `/api/v1/super-admin/tenants/${tenantId}/uni-admins`,
+    {
+      method: 'POST',
+      body,
+      omitTenantHeader: true,
+    },
+  );
 }
 
 export function provisionCanteenAdmin(

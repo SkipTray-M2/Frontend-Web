@@ -37,6 +37,7 @@ import type {
 import type { PlatformMetricsDto } from '../../types/platform';
 import type {
   CreateTenantRequest,
+  PatchSuperAdminTenantRequest,
   TenantDto,
   TenantSettingsDto,
   TenantStatusResponseDto,
@@ -44,6 +45,7 @@ import type {
   UpdateTenantSettingsRequest,
 } from '../../types/tenants';
 import { getAuthAdapter } from '../auth/authAdapter';
+import { generateTempPassword } from '../utils/formatters';
 import { isValidHexColor, isValidIanaTimezone, isValidSlug } from '../utils/validators';
 import { normalizeApiError } from './errors';
 import {
@@ -657,6 +659,7 @@ export function createMockTransport(): ApiTransport {
             email: session.user.email,
             role: 'UNI_ADMIN',
             tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+            tenant_slug: 'rvce',
             canteen_id: null,
             must_change_password: false,
             avatar_url: null,
@@ -669,6 +672,7 @@ export function createMockTransport(): ApiTransport {
             email: session.user.email,
             role: 'STAFF',
             tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+            tenant_slug: 'rvce',
             canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
             must_change_password: false,
             avatar_url: null,
@@ -681,6 +685,7 @@ export function createMockTransport(): ApiTransport {
             email: session.user.email,
             role: 'CANTEEN_ADMIN',
             tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+            tenant_slug: 'rvce',
             canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
             must_change_password: false,
             avatar_url: null,
@@ -693,6 +698,7 @@ export function createMockTransport(): ApiTransport {
             email: session.user.email,
             role: 'STAFF',
             tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+            tenant_slug: 'rvce',
             canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
             must_change_password: newStaffMustChangePassword,
             avatar_url: null,
@@ -705,6 +711,7 @@ export function createMockTransport(): ApiTransport {
             email: session.user.email,
             role: 'STUDENT',
             tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+            tenant_slug: 'rvce',
             canteen_id: null,
             must_change_password: false,
             avatar_url: null,
@@ -716,6 +723,7 @@ export function createMockTransport(): ApiTransport {
           email: session.user.email,
           role: 'SUPER_ADMIN',
           tenant_id: null,
+          tenant_slug: null,
           canteen_id: null,
           must_change_password: false,
           avatar_url: null,
@@ -1268,11 +1276,14 @@ export function createMockTransport(): ApiTransport {
         return created as T;
       }
 
-      const settingsMatch = /^\/api\/v1\/tenants\/([^/]+)\/settings$/.exec(path);
-      if (settingsMatch && method === 'PATCH') {
-        const tenant = tenants.find((t) => t.id === settingsMatch[1]);
+      const superAdminTenantPatchMatch = /^\/api\/v1\/super-admin\/tenants\/([^/]+)$/.exec(path);
+      if (superAdminTenantPatchMatch && method === 'PATCH') {
+        const tenant = tenants.find((t) => t.id === superAdminTenantPatchMatch[1]);
         if (!tenant) throw normalizeApiError(404, { error: 'Tenant not found.' });
-        const payload = options.body as UpdateTenantSettingsRequest;
+        const rawBody = options.body as
+          | PatchSuperAdminTenantRequest
+          | UpdateTenantSettingsRequest;
+        const payload = 'tenant_settings' in rawBody ? rawBody.tenant_settings : rawBody;
         if (!isValidHexColor(payload.primary_color)) {
           throw normalizeApiError(400, { code: 'INVALID_COLOR', error: 'Invalid hex color.' });
         }
@@ -1300,7 +1311,7 @@ export function createMockTransport(): ApiTransport {
           metadata: { primary_color: nextSettings.primary_color },
           created_at: new Date().toISOString(),
         });
-        return nextSettings as T;
+        return { ...tenant } as T;
       }
 
       const statusMatch = /^\/api\/v1\/tenants\/([^/]+)\/status$/.exec(path);
@@ -1357,20 +1368,36 @@ export function createMockTransport(): ApiTransport {
         return paginate(filtered, Number(query.page ?? 1), 20) as T;
       }
 
-      if (path === '/api/v1/accounts/provision-uni-admin' && method === 'POST') {
+      const tenantUniAdminsMatch = /^\/api\/v1\/super-admin\/tenants\/([^/]+)\/uni-admins$/.exec(
+        path,
+      );
+      if (tenantUniAdminsMatch && method === 'GET') {
+        const tenantId = tenantUniAdminsMatch[1]!;
+        const tenant = tenants.find((t) => t.id === tenantId);
+        if (!tenant) throw normalizeApiError(404, { error: 'Target university not found.' });
+        const filtered = uniAdmins.filter((admin) => admin.tenant_id === tenantId);
+        return paginate(filtered, Number(query.page ?? 1), 20) as T;
+      }
+
+      if (tenantUniAdminsMatch && method === 'POST') {
+        const tenantId = tenantUniAdminsMatch[1]!;
         const payload = options.body as ProvisionUniAdminRequest;
-        const tenant = tenants.find((t) => t.id === payload.tenant_id);
+        const tenant = tenants.find((t) => t.id === tenantId);
         if (!tenant) throw normalizeApiError(404, { error: 'Target university not found.' });
         if (!tenant.is_active) throw normalizeApiError(409, { code: 'TENANT_INACTIVE' });
-        if (uniAdmins.some((a) => a.email.toLowerCase() === payload.email.trim().toLowerCase())) {
+        const normalizedEmail = payload.email.trim().toLowerCase();
+        const trimmedName = payload.full_name.trim();
+        if (uniAdmins.some((a) => a.email.toLowerCase() === normalizedEmail)) {
           throw normalizeApiError(409, { code: 'EMAIL_EXISTS' });
         }
+        const issuedPassword = payload.password?.trim() ? payload.password : generateTempPassword();
         const id = crypto.randomUUID();
         const createdAt = new Date().toISOString();
         uniAdmins.unshift({
           id,
-          name: payload.name.trim(),
-          email: payload.email.trim().toLowerCase(),
+          name: trimmedName,
+          full_name: trimmedName,
+          email: normalizedEmail,
           tenant_id: tenant.id,
           tenant_name: tenant.name,
           tenant_slug: tenant.slug,
@@ -1385,23 +1412,25 @@ export function createMockTransport(): ApiTransport {
           actor_id: session.user.id,
           actor_name: 'Platform Root Admin',
           target_user_id: id,
-          target_user_name: payload.name.trim(),
+          target_user_name: trimmedName,
           canteen_id: null,
           canteen_name: null,
           action: 'UNI_ADMIN_PROVISIONED',
           target_role: 'UNI_ADMIN',
           ip_address: '127.0.0.1',
-          metadata: { email: payload.email.trim().toLowerCase() },
+          metadata: { email: normalizedEmail },
           created_at: createdAt,
         });
         const res: ProvisionUniAdminResponse = {
           id,
-          name: payload.name.trim(),
-          email: payload.email.trim().toLowerCase(),
+          name: trimmedName,
+          full_name: trimmedName,
+          email: normalizedEmail,
           role: 'UNI_ADMIN',
           tenant_id: tenant.id,
           canteen_id: null,
           must_change_password: true,
+          temporary_password: issuedPassword,
           created_at: createdAt,
         };
         return res as T;
