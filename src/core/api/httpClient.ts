@@ -1,7 +1,12 @@
 import type { ApiErrorEnvelope } from '../../types/common';
 import { getAuthAdapter } from '../auth/authAdapter';
 import { normalizeApiError } from './errors';
-import { notifyUnauthorized, type ApiTransport, type RequestOptions } from './transport';
+import {
+  getActiveTenantSlug,
+  notifyUnauthorized,
+  type ApiTransport,
+  type RequestOptions,
+} from './transport';
 
 function buildUrl(
   baseUrl: string,
@@ -36,7 +41,12 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
       if (session?.access_token) {
         headers['Authorization'] = `Bearer ${session.access_token}`;
       }
-      // Explicitly never set X-Tenant-Slug so Django resolves to platform root ("default").
+      if (!options.omitTenantHeader) {
+        const tenantSlug = options.tenantSlug ?? getActiveTenantSlug();
+        if (tenantSlug) {
+          headers['X-Tenant-Slug'] = tenantSlug;
+        }
+      }
 
       let response: Response;
       try {
@@ -65,7 +75,7 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
       }
 
       if (!response.ok) {
-        if (response.status === 401) {
+        if (response.status === 401 && !options.skipUnauthorizedRedirect) {
           notifyUnauthorized();
         }
         throw normalizeApiError(response.status, parsedBody);
