@@ -1,7 +1,9 @@
 import { apiRequest } from '../core/api';
+import { resolveTenantSlug } from '../core/tenant/tenantResolution';
 import type { PaginatedResponse } from '../types/common';
 import type {
   CreateTenantRequest,
+  CurrentTenantSettingsDto,
   ListTenantsQuery,
   TenantDto,
   TenantSettingsDto,
@@ -86,5 +88,24 @@ export function toggleTenantStatus(
 export function deleteTenant(tenantId: string): Promise<void> {
   return apiRequest<void>(`/api/v1/tenants/${tenantId}`, {
     method: 'DELETE',
+  });
+}
+
+export function getCurrentTenantSettings(
+  signal?: AbortSignal,
+): Promise<CurrentTenantSettingsDto> {
+  return apiRequest<CurrentTenantSettingsDto>('/api/v1/tenants/current/settings', {
+    tenantSlug: resolveTenantSlug(),
+    signal,
+  });
+}
+
+export function updateCurrentTenantSettings(
+  payload: UpdateTenantSettingsRequest,
+): Promise<CurrentTenantSettingsDto> {
+  return apiRequest<CurrentTenantSettingsDto>('/api/v1/tenants/current/settings', {
+    method: 'PUT',
+    body: payload,
+    tenantSlug: resolveTenantSlug(),
   });
 }

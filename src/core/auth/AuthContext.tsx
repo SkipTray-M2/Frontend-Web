@@ -29,6 +29,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<MeProfileDto | null>;
   signOut: () => Promise<void>;
   retryVerification: () => Promise<void>;
+  refreshProfile: () => Promise<MeProfileDto | null>;
   resetForbiddenState: () => void;
 }
 
@@ -185,6 +186,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await verifyCurrentSession();
   }, [updateStatus, verifyCurrentSession]);
 
+  const refreshProfile = useCallback(async (): Promise<MeProfileDto | null> => {
+    return verifyCurrentSession();
+  }, [verifyCurrentSession]);
+
   const resetForbiddenState = useCallback(() => {
     isRoleGateSignOutRef.current = false;
     setProfile(null);
@@ -201,6 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signOut,
         retryVerification,
+        refreshProfile,
         resetForbiddenState,
       }}
     >

@@ -36,7 +36,9 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
       if (session?.access_token) {
         headers['Authorization'] = `Bearer ${session.access_token}`;
       }
-      // Explicitly never set X-Tenant-Slug so Django resolves to platform root ("default").
+      if (options.tenantSlug) {
+        headers['X-Tenant-Slug'] = options.tenantSlug;
+      }
 
       let response: Response;
       try {

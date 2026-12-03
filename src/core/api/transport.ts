@@ -7,6 +7,7 @@ export interface RequestOptions {
   method?: HttpMethod;
   query?: Record<string, string | number | boolean | undefined | null>;
   body?: unknown;
+  tenantSlug?: string | null;
   signal?: AbortSignal;
 }
 

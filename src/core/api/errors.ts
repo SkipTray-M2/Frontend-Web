@@ -32,7 +32,7 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       return new AppApiError(
         403,
         rawCode,
-        'Your Super Admin account requires a password rotation before accessing platform controls.',
+        'Your account requires a password update before accessing portal controls.',
         body,
       );
     }
@@ -40,14 +40,14 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       return new AppApiError(
         403,
         rawCode,
-        'Target university is currently suspended. Activate the university before provisioning a University Admin.',
+        'Target university is currently suspended. Activate the university before continuing.',
         body,
       );
     }
     return new AppApiError(
       403,
       rawCode || 'FORBIDDEN',
-      'Platform access is restricted to authorized Super Admin operators.',
+      'Access is restricted to authorized portal operators.',
       body,
     );
   }
@@ -61,13 +61,21 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
         body,
       );
     }
+    if (rawCode === 'CODE_EXISTS') {
+      return new AppApiError(
+        409,
+        rawCode,
+        'A canteen with this code already exists in your university.',
+        body,
+      );
+    }
     if (rawCode === 'ACTIVE_ORDERS_EXIST') {
       const countLabel =
         typeof activeOrders === 'number' ? String(activeOrders) : 'one or more';
       return new AppApiError(
         409,
         rawCode,
-        `Cannot delete university while ${countLabel} active order(s) are still in progress.`,
+        `Cannot complete deletion while ${countLabel} active order(s) are still in progress.`,
         body,
       );
     }

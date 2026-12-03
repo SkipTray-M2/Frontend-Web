@@ -23,6 +23,11 @@ export function createMockAuthAdapter(): AuthAdapter {
           access_token: 'mock-uni-admin-token',
           user: { id: '22222222-2222-4222-8222-222222222222', email: normalized },
         };
+      } else if (normalized === 'uniadmin-first@rvce.edu') {
+        currentSession = {
+          access_token: 'mock-uni-admin-first-token',
+          user: { id: '22222222-2222-4222-8222-222222222229', email: normalized },
+        };
       } else if (normalized === 'staff@rvce.edu') {
         currentSession = {
           access_token: 'mock-staff-token',

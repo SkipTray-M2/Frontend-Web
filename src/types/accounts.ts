@@ -42,3 +42,11 @@ export interface ProvisionUniAdminResponse {
 }
 
 export type UniAdminListResponse = PaginatedResponse<UniAdminDto> | UniAdminDto[];
+
+export interface ChangePasswordRequest {
+  new_password: string;
+}
+
+export interface ChangePasswordResponse {
+  must_change_password: boolean;
+}

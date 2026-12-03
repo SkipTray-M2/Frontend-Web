@@ -4,12 +4,15 @@ import type {
   ProvisioningAuditQuery,
   SecurityAuditLogDto,
   SecurityAuditQuery,
+  StrikeAuditLogDto,
+  StrikeAuditQuery,
 } from '../types/audit';
 import type { PaginatedResponse } from '../types/common';
 
 export function listProvisioningAudit(
   query: ProvisioningAuditQuery = {},
   signal?: AbortSignal,
+  tenantSlug?: string | null,
 ): Promise<PaginatedResponse<ProvisioningAuditLogDto>> {
   return apiRequest<PaginatedResponse<ProvisioningAuditLogDto>>('/api/v1/audit/provisioning', {
     query: {
@@ -17,6 +20,7 @@ export function listProvisioningAudit(
       action: query.action,
       page: query.page,
     },
+    tenantSlug,
     signal,
   });
 }
@@ -24,6 +28,7 @@ export function listProvisioningAudit(
 export function listSecurityAudit(
   query: SecurityAuditQuery = {},
   signal?: AbortSignal,
+  tenantSlug?: string | null,
 ): Promise<PaginatedResponse<SecurityAuditLogDto>> {
   return apiRequest<PaginatedResponse<SecurityAuditLogDto>>('/api/v1/audit/security', {
     query: {
@@ -32,6 +37,22 @@ export function listSecurityAudit(
       action_type: query.action_type,
       page: query.page,
     },
+    tenantSlug,
+    signal,
+  });
+}
+
+export function listStrikeAudit(
+  query: StrikeAuditQuery = {},
+  signal?: AbortSignal,
+  tenantSlug?: string | null,
+): Promise<PaginatedResponse<StrikeAuditLogDto>> {
+  return apiRequest<PaginatedResponse<StrikeAuditLogDto>>('/api/v1/audit/strikes', {
+    query: {
+      q: query.q,
+      page: query.page,
+    },
+    tenantSlug,
     signal,
   });
 }

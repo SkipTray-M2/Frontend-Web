@@ -48,3 +48,26 @@ export interface SecurityAuditQuery {
   action_type?: SecurityAuditActionType | '';
   page?: number;
 }
+
+export interface StrikeAuditLogDto {
+  id: string;
+  tenant_id: string;
+  user_id: string;
+  user_name?: string;
+  id_number?: string;
+  actor_id: string | null;
+  actor_name?: string | null;
+  action: string;
+  strike_count_before?: number;
+  strike_count_after?: number;
+  reason?: string | null;
+  canteen_id?: string | null;
+  canteen_name?: string | null;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface StrikeAuditQuery {
+  q?: string;
+  page?: number;
+}

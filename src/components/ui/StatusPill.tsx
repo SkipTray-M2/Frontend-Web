@@ -1,4 +1,4 @@
-export type PillTone = 'emerald' | 'rose' | 'amber' | 'indigo' | 'slate';
+export type PillTone = 'emerald' | 'rose' | 'amber' | 'indigo' | 'brand' | 'slate';
 
 interface StatusPillProps {
   label: string;
@@ -10,6 +10,8 @@ const TONE_CLASSES: Record<PillTone, string> = {
   rose: 'bg-rose-50 text-rose-700 border-rose-200',
   amber: 'bg-amber-50 text-amber-800 border-amber-200',
   indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  brand:
+    'bg-[var(--tenant-primary-soft,#eef2ff)] text-[var(--tenant-primary-text,#4338ca)] border-[var(--tenant-primary-border,#c7d2fe)]',
   slate: 'bg-slate-100 text-slate-700 border-slate-200',
 };
 

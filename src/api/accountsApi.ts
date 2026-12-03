@@ -1,11 +1,18 @@
 import { apiRequest } from '../core/api';
+import { resolveTenantSlug } from '../core/tenant/tenantResolution';
 import type {
+  ChangePasswordRequest,
+  ChangePasswordResponse,
   MeProfileDto,
   ProvisionUniAdminRequest,
   ProvisionUniAdminResponse,
   UniAdminDto,
   UniAdminListResponse,
 } from '../types/accounts';
+import type {
+  ProvisionCanteenAdminRequest,
+  ProvisionCanteenAdminResponse,
+} from '../types/canteens';
 import type { PaginatedResponse } from '../types/common';
 
 export function getMe(signal?: AbortSignal): Promise<MeProfileDto> {
@@ -40,5 +47,25 @@ export function provisionUniAdmin(
   return apiRequest<ProvisionUniAdminResponse>('/api/v1/accounts/provision-uni-admin', {
     method: 'POST',
     body: payload,
+  });
+}
+
+export function provisionCanteenAdmin(
+  payload: ProvisionCanteenAdminRequest,
+): Promise<ProvisionCanteenAdminResponse> {
+  return apiRequest<ProvisionCanteenAdminResponse>('/api/v1/accounts/provision-canteen-admin', {
+    method: 'POST',
+    body: payload,
+    tenantSlug: resolveTenantSlug(),
+  });
+}
+
+export function changePassword(
+  payload: ChangePasswordRequest,
+): Promise<ChangePasswordResponse> {
+  return apiRequest<ChangePasswordResponse>('/api/v1/accounts/change-password', {
+    method: 'POST',
+    body: payload,
+    tenantSlug: resolveTenantSlug(),
   });
 }

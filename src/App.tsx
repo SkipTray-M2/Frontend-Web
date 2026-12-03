@@ -1,10 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-// TODO(uni-admin / staff agents): import ProtectedRoute from './core/auth' and your module route components here.
-import { getHomePathForRole, useAuth } from './core/auth';
+// TODO(staff agent): import your module route components here.
+import { getHomePathForRole, ProtectedRoute, useAuth } from './core/auth';
 import { SuperAdminRoutes } from './modules/super-admin/routes';
+import { UniAdminRoutes } from './modules/uni-admin/routes';
 import { ForbiddenPage } from './pages/ForbiddenPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { SetupPasswordPage } from './pages/SetupPasswordPage';
 
 function RoleHomeRedirect() {
   const { status, profile } = useAuth();
@@ -35,8 +37,19 @@ export function App() {
       <Route path="/" element={<RoleHomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/403" element={<ForbiddenPage />} />
+      <Route
+        path="/setup-password"
+        element={
+          <ProtectedRoute
+            allowedRoles={['SUPER_ADMIN', 'UNI_ADMIN', 'STAFF']}
+            allowPendingPasswordSetup
+          >
+            <SetupPasswordPage />
+          </ProtectedRoute>
+        }
+      />
       <Route path="/super-admin/*" element={<SuperAdminRoutes />} />
-      {/* TODO(uni-admin agent): Mount UNI_ADMIN routes at /uni-admin/* wrapped in <ProtectedRoute allowedRoles={['UNI_ADMIN']}> */}
+      <Route path="/uni-admin/*" element={<UniAdminRoutes />} />
       {/* TODO(staff agent): Mount STAFF routes at /staff/* wrapped in <ProtectedRoute allowedRoles={['STAFF']}> */}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

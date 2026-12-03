@@ -5,6 +5,12 @@ export interface TenantSettingsDto {
   timezone: string;
 }
 
+export interface CurrentTenantSettingsDto extends TenantSettingsDto {
+  tenant_id?: string;
+  tenant_name?: string;
+  slug?: string;
+}
+
 export interface TenantDto {
   id: string;
   name: string;
