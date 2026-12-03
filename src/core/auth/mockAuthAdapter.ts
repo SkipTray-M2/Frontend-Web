@@ -28,6 +28,16 @@ export function createMockAuthAdapter(): AuthAdapter {
           access_token: 'mock-staff-token',
           user: { id: '55555555-5555-4555-8555-555555555551', email: normalized },
         };
+      } else if (normalized === 'canteenadmin@rvce.edu') {
+        currentSession = {
+          access_token: 'mock-canteen-admin-token',
+          user: { id: '44444444-4444-4444-8444-444444444441', email: normalized },
+        };
+      } else if (normalized === 'newstaff@rvce.edu') {
+        currentSession = {
+          access_token: 'mock-new-staff-token',
+          user: { id: '55555555-5555-4555-8555-555555555599', email: normalized },
+        };
       } else if (normalized === 'student@rvce.edu') {
         currentSession = {
           access_token: 'mock-student-token',

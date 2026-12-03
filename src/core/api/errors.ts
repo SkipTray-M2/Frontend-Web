@@ -67,7 +67,15 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       return new AppApiError(
         409,
         rawCode,
-        `Cannot delete university while ${countLabel} active order(s) are still in progress.`,
+        `Cannot delete while ${countLabel} active order(s) are still in progress.`,
+        body,
+      );
+    }
+    if (rawCode === 'CODE_EXISTS') {
+      return new AppApiError(
+        409,
+        rawCode,
+        'A canteen with this code already exists in your university.',
         body,
       );
     }
@@ -83,10 +91,42 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       return new AppApiError(
         409,
         rawCode,
-        'Target university is currently suspended. Activate the university before provisioning a University Admin.',
+        'Target university is currently suspended. Activate the university before provisioning.',
         body,
       );
     }
+  }
+
+  if (status === 422) {
+    if (rawCode === 'INVALID_OTP') {
+      const remaining =
+        typeof body?.attempts_remaining === 'number'
+          ? ` ${body.attempts_remaining} attempt(s) remaining.`
+          : '';
+      return new AppApiError(
+        422,
+        rawCode,
+        `Invalid pickup OTP or QR token.${remaining}`,
+        body,
+      );
+    }
+    return new AppApiError(
+      422,
+      rawCode || 'UNPROCESSABLE_ENTITY',
+      body?.error ?? body?.detail ?? 'Unable to verify request.',
+      body,
+    );
+  }
+
+  if (status === 423) {
+    return new AppApiError(
+      423,
+      rawCode || 'OTP_LOCKED',
+      body?.error ??
+        body?.detail ??
+        'Pickup verification is locked after maximum failed OTP attempts.',
+      body,
+    );
   }
 
   if (status === 400) {

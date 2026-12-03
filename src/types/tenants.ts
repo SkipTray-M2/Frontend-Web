@@ -3,6 +3,7 @@ export interface TenantSettingsDto {
   logo_url: string | null;
   primary_color: string;
   timezone: string;
+  slug?: string;
 }
 
 export interface TenantDto {

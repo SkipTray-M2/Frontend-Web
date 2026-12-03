@@ -8,6 +8,9 @@ export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined | null>;
   body?: unknown;
   signal?: AbortSignal;
+  tenantSlug?: string | null;
+  omitTenantHeader?: boolean;
+  skipUnauthorizedRedirect?: boolean;
 }
 
 export interface ApiTransport {
@@ -15,6 +18,15 @@ export interface ApiTransport {
 }
 
 let unauthorizedHandler: (() => void) | null = null;
+let activeTenantSlug: string | null = null;
+
+export function setActiveTenantSlug(slug: string | null): void {
+  activeTenantSlug = slug && slug.trim() ? slug.trim().toLowerCase() : null;
+}
+
+export function getActiveTenantSlug(): string | null {
+  return activeTenantSlug;
+}
 
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;

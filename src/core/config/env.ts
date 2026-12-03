@@ -14,8 +14,12 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+export function isMockModeEnabled(): boolean {
+  return import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true';
+}
+
 export function loadEnv(): AppEnv {
-  const isMockMode = import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === 'true';
+  const isMockMode = isMockModeEnabled();
   const rawApiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
   const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
   const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();

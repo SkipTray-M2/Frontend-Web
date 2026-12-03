@@ -1,0 +1,57 @@
+import { apiRequest } from '../core/api';
+import type {
+  CanteenDto,
+  CreateCanteenRequest,
+  MenuItemDto,
+  UpdateSoldOutRequest,
+  UpdateSpecialRequest,
+} from '../types/canteens';
+import type { PaginatedResponse } from '../types/common';
+
+export async function listCanteens(signal?: AbortSignal): Promise<CanteenDto[]> {
+  const res = await apiRequest<CanteenDto[] | PaginatedResponse<CanteenDto>>('/api/v1/canteens/', {
+    signal,
+  });
+  return Array.isArray(res) ? res : res.results;
+}
+
+export function createCanteen(payload: CreateCanteenRequest): Promise<CanteenDto> {
+  return apiRequest<CanteenDto>('/api/v1/canteens/', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function deleteCanteen(canteenId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/canteens/${canteenId}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function listCanteenMenuItems(signal?: AbortSignal): Promise<MenuItemDto[]> {
+  const res = await apiRequest<MenuItemDto[] | PaginatedResponse<MenuItemDto>>(
+    '/api/v1/canteens/items',
+    { signal },
+  );
+  return Array.isArray(res) ? res : res.results;
+}
+
+export function updateMenuItemSpecial(
+  itemId: string,
+  payload: UpdateSpecialRequest,
+): Promise<MenuItemDto> {
+  return apiRequest<MenuItemDto>(`/api/v1/canteens/items/${itemId}/special`, {
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function updateMenuItemSoldOut(
+  itemId: string,
+  payload: UpdateSoldOutRequest,
+): Promise<MenuItemDto> {
+  return apiRequest<MenuItemDto>(`/api/v1/canteens/items/${itemId}/sold-out`, {
+    method: 'PATCH',
+    body: payload,
+  });
+}

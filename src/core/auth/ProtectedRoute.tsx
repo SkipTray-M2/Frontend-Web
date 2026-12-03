@@ -6,10 +6,15 @@ import { useAuth } from './AuthContext';
 
 interface ProtectedRouteProps {
   allowedRoles: readonly UserRole[];
+  allowPendingPasswordSetup?: boolean;
   children: React.ReactNode;
 }
 
-export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) {
+export function ProtectedRoute({
+  allowedRoles,
+  allowPendingPasswordSetup = false,
+  children,
+}: ProtectedRouteProps) {
   const { status, profile, errorMessage, retryVerification } = useAuth();
   const location = useLocation();
 
@@ -56,6 +61,14 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
 
   if (!allowedRoles.includes(profile.role)) {
     return <Navigate to="/403" replace />;
+  }
+
+  if (
+    profile.must_change_password &&
+    !allowPendingPasswordSetup &&
+    location.pathname !== '/setup-password'
+  ) {
+    return <Navigate to="/setup-password" replace />;
   }
 
   return <>{children}</>;
