@@ -54,7 +54,7 @@ export interface ProvisionCanteenAdminRequest {
   canteen_id: string;
   name: string;
   email: string;
-  password: string;
+  password?: string;
 }
 
 export interface ProvisionCanteenAdminResponse {
@@ -65,6 +65,7 @@ export interface ProvisionCanteenAdminResponse {
   tenant_id: string;
   canteen_id: string;
   must_change_password: true;
+  temporary_password?: string;
   created_at: string;
 }
 

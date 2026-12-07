@@ -1,4 +1,4 @@
-import { RefreshCw, Smartphone, UserPlus } from 'lucide-react';
+import { Smartphone, UserPlus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { provisionCanteenAdmin } from '../../../api/accountsApi';
 import {
@@ -9,7 +9,6 @@ import {
   useToast,
 } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
-import { generateTempPassword } from '../../../core/utils/formatters';
 import { isValidEmail } from '../../../core/utils/validators';
 import type { ProvisionCanteenAdminResponse } from '../../../types/accounts';
 import type { CanteenDto } from '../../../types/canteens';
@@ -38,7 +37,7 @@ export function ProvisionCanteenAdminModal({
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{
     admin: ProvisionCanteenAdminResponse;
-    tempPassword: string;
+    tempPassword?: string;
     canteenName: string;
   } | null>(null);
 
@@ -47,12 +46,19 @@ export function ProvisionCanteenAdminModal({
       setCanteenId(defaultCanteenId || canteens[0]?.id || '');
       setName('');
       setEmail('');
-      setPassword(generateTempPassword());
+      setPassword('');
       setError(null);
       setCreated(null);
       setSubmitting(false);
     }
   }, [open, defaultCanteenId, canteens]);
+
+  const handleClose = () => {
+    if (submitting) return;
+    setPassword('');
+    setCreated(null);
+    onClose();
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -70,8 +76,8 @@ export function ProvisionCanteenAdminModal({
       setError('Enter a valid email address.');
       return;
     }
-    if (password.length < 8) {
-      setError('Temporary password must be at least 8 characters.');
+    if (password && password.length < 8) {
+      setError('Optional password must be at least 8 characters if provided.');
       return;
     }
 
@@ -81,10 +87,11 @@ export function ProvisionCanteenAdminModal({
         canteen_id: canteenId,
         name: name.trim(),
         email: email.trim().toLowerCase(),
-        password,
+        ...(password ? { password } : {}),
       });
       const canteenName = canteens.find((c) => c.id === canteenId)?.name ?? 'Selected Canteen';
-      setCreated({ admin: res, tempPassword: password, canteenName });
+      const resolvedPassword = res.temporary_password ?? (password || undefined);
+      setCreated({ admin: res, tempPassword: resolvedPassword, canteenName });
       pushToast(`Provisioned Canteen Admin for ${canteenName}.`, 'success');
       onProvisioned();
     } catch (err) {
@@ -97,7 +104,7 @@ export function ProvisionCanteenAdminModal({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       disableClose={submitting}
       title={created ? 'Canteen Admin Provisioned' : 'Provision Canteen Admin'}
       description={
@@ -107,12 +114,12 @@ export function ProvisionCanteenAdminModal({
       }
       footer={
         created ? (
-          <Button variant="primary" onClick={onClose}>
+          <Button variant="primary" onClick={handleClose}>
             Done
           </Button>
         ) : (
           <>
-            <Button variant="secondary" onClick={onClose} disabled={submitting}>
+            <Button variant="secondary" onClick={handleClose} disabled={submitting}>
               Cancel
             </Button>
             <Button
@@ -143,7 +150,13 @@ export function ProvisionCanteenAdminModal({
 
           <div className="space-y-2.5">
             <CopyableField label="Login Email" value={created.admin.email} />
-            <CopyableField label="Temporary Password" value={created.tempPassword} />
+            {created.tempPassword ? (
+              <CopyableField label="Temporary Password" value={created.tempPassword} />
+            ) : (
+              <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                No temporary password was returned in the API response.
+              </p>
+            )}
           </div>
         </div>
       ) : (
@@ -203,27 +216,22 @@ export function ProvisionCanteenAdminModal({
           </div>
 
           <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="ca-password" className="block text-xs font-medium text-slate-700">
-                Temporary Password
-              </label>
-              <button
-                type="button"
-                onClick={() => setPassword(generateTempPassword())}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-primary)] hover:underline"
-              >
-                <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                Regenerate
-              </button>
-            </div>
+            <label htmlFor="ca-password" className="block text-xs font-medium text-slate-700">
+              Password (optional)
+            </label>
             <input
               id="ca-password"
-              type="text"
-              required
+              type="password"
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-soft)] focus:outline-none"
+              placeholder="Leave blank to generate temporary password on server"
+              className="mt-1.5 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-soft)] focus:outline-none"
             />
+            <p className="mt-1 text-[11px] text-slate-500">
+              Leave blank to issue a server-generated temporary password, or enter at least 8
+              characters.
+            </p>
           </div>
         </form>
       )}

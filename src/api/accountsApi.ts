@@ -94,9 +94,15 @@ export function provisionUniAdmin(
 export function provisionCanteenAdmin(
   payload: ProvisionCanteenAdminRequest,
 ): Promise<ProvisionCanteenAdminResponse> {
+  const body: ProvisionCanteenAdminRequest = {
+    canteen_id: payload.canteen_id,
+    name: payload.name,
+    email: payload.email,
+    ...(payload.password ? { password: payload.password } : {}),
+  };
   return apiRequest<ProvisionCanteenAdminResponse>('/api/v1/accounts/provision-canteen-admin', {
     method: 'POST',
-    body: payload,
+    body,
   });
 }
 
