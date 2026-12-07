@@ -100,6 +100,7 @@ export function AuditPage() {
               page,
             },
             signal,
+            { omitTenantHeader: true },
           );
           if (!signal?.aborted) setProvData(res);
         } else {
@@ -111,6 +112,7 @@ export function AuditPage() {
               page,
             },
             signal,
+            { omitTenantHeader: true },
           );
           if (!signal?.aborted) setSecData(res);
         }
@@ -149,12 +151,16 @@ export function AuditPage() {
       let truncated = false;
 
       while (collected.length < CSV_EXPORT_CAP) {
-        const res = await listSecurityAudit({
-          tenant_id: tenantId || undefined,
-          canteen_id: canteenIdInput.trim() || undefined,
-          action_type: secActionType || undefined,
-          page: nextPage,
-        });
+        const res = await listSecurityAudit(
+          {
+            tenant_id: tenantId || undefined,
+            canteen_id: canteenIdInput.trim() || undefined,
+            action_type: secActionType || undefined,
+            page: nextPage,
+          },
+          undefined,
+          { omitTenantHeader: true },
+        );
         collected.push(...res.results);
         if (collected.length >= CSV_EXPORT_CAP) {
           truncated = res.count > CSV_EXPORT_CAP;

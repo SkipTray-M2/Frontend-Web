@@ -15,8 +15,6 @@ function isTenantHeaderExemptPath(path: string): boolean {
     normalized.startsWith('/api/v1/platform/') ||
     normalized === '/api/v1/super-admin' ||
     normalized.startsWith('/api/v1/super-admin/') ||
-    normalized === '/api/v1/audit' ||
-    normalized.startsWith('/api/v1/audit/') ||
     normalized === '/api/v1/auth/me'
   );
 }
