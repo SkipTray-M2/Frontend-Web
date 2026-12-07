@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { toggleTenantStatus } from '../../../api/tenantsApi';
 import { Button, ErrorBanner, Modal, useToast } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
+import { formatTenantDomain } from '../../../core/utils/formatters';
 import type { TenantDto } from '../../../types/tenants';
 
 interface TenantStatusModalProps {
@@ -43,7 +44,7 @@ export function TenantStatusModal({ tenant, onClose, onUpdated }: TenantStatusMo
     <Modal
       open={Boolean(tenant)}
       title={isSuspending ? 'Suspend University Tenant' : 'Activate University Tenant'}
-      description={`${tenant.name} (${tenant.slug}.skiptray.com)`}
+      description={`${tenant.name} (${formatTenantDomain(tenant.slug)})`}
       onClose={onClose}
       disableClose={submitting}
       footer={

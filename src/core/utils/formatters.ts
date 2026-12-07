@@ -13,9 +13,45 @@ export function formatAuditTimestamp(iso?: string | null): string {
   }).format(date);
 }
 
+function getTenantDomainSuffix(cleanSlug?: string): string {
+  if (typeof window === 'undefined' || !window.location?.hostname) {
+    return 'localhost';
+  }
+  const host = window.location.hostname.toLowerCase();
+  const port = window.location.port ? `:${window.location.port}` : '';
+
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
+  ) {
+    return `localhost${port}`;
+  }
+
+  const parts = host.split('.');
+  const first = parts[0] ?? '';
+  const shouldStripPrefix =
+    parts.length >= 3 &&
+    (first === 'admin' ||
+      first === 'www' ||
+      first === 'api' ||
+      Boolean(cleanSlug && first === cleanSlug));
+  const baseHost = shouldStripPrefix ? parts.slice(1).join('.') : host;
+  return `${baseHost}${port}`;
+}
+
 export function formatTenantDomain(slug?: string | null): string {
-  if (!slug) return '—';
-  return `${slug}.skiptray.com`;
+  const cleanSlug = slug?.trim().toLowerCase();
+  if (!cleanSlug) return '—';
+  return `${cleanSlug}.${getTenantDomainSuffix(cleanSlug)}`;
+}
+
+export function formatTenantUrl(slug?: string | null): string {
+  const domain = formatTenantDomain(slug);
+  if (domain === '—') return '—';
+  const protocol =
+    typeof window !== 'undefined' && window.location?.protocol === 'https:' ? 'https:' : 'http:';
+  return `${protocol}//${domain}`;
 }
 
 export function generateTempPassword(length = 14): string {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatTenantDomain } from '../../core/utils/formatters';
 import { isSafeHttpUrl, isValidHexColor } from '../../core/utils/validators';
 
 interface ColorSwatchPreviewProps {
@@ -50,7 +51,7 @@ export function ColorSwatchPreview({
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">{displayName || 'University Name'}</div>
           <div className="truncate font-mono text-[11px] text-white/85">
-            {(slug || 'campus') + '.skiptray.com'}
+            {formatTenantDomain(slug || 'campus')}
           </div>
         </div>
       </div>

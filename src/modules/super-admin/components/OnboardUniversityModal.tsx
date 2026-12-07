@@ -302,7 +302,7 @@ export function OnboardUniversityModal({
                 Subdomain Slug
               </label>
               <span className="font-mono text-[11px] text-slate-500">
-                {slug ? formatTenantDomain(slug) : '<slug>.skiptray.com'}
+                {slug ? formatTenantDomain(slug) : formatTenantDomain('<slug>')}
               </span>
             </div>
             <input
