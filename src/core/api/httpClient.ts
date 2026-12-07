@@ -11,6 +11,8 @@ import {
 function isTenantHeaderExemptPath(path: string): boolean {
   const normalized = path.startsWith('/') ? path : `/${path}`;
   return (
+    normalized === '/api/v1/platform' ||
+    normalized.startsWith('/api/v1/platform/') ||
     normalized === '/api/v1/super-admin' ||
     normalized.startsWith('/api/v1/super-admin/') ||
     normalized === '/api/v1/audit' ||

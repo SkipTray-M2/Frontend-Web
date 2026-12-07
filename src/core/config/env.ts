@@ -20,14 +20,20 @@ export function isMockModeEnabled(): boolean {
 
 export function loadEnv(): AppEnv {
   const isMockMode = isMockModeEnabled();
-  const rawApiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  const rawApiBaseUrl = (
+    import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_API_BASE_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
   const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim().replace(/\/+$/, '');
   const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
 
   if (!isMockMode) {
     const errors: string[] = [];
     if (!rawApiBaseUrl || !isValidHttpUrl(rawApiBaseUrl)) {
-      errors.push('VITE_API_BASE_URL must be a valid http(s) URL.');
+      errors.push('VITE_API_URL or VITE_API_BASE_URL must be a valid http(s) URL.');
     }
     if (!supabaseUrl || !isValidHttpUrl(supabaseUrl)) {
       errors.push('VITE_SUPABASE_URL must be a valid http(s) URL.');
