@@ -1,5 +1,5 @@
-import { Check, Clock, Palette, Save } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Check, Clock, Palette, RotateCcw, Save } from 'lucide-react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { updateCurrentTenantSettings } from '../../../api/tenantsApi';
 import { ColorSwatchPreview } from '../../../components/graphics';
 import { Button, Card, CardBody, ErrorBanner, useToast } from '../../../components/ui';
@@ -24,13 +24,24 @@ export function BrandingPage() {
   const [error, setError] = useState<string | null>(null);
   const [logoPreviewFailed, setLogoPreviewFailed] = useState(false);
 
-  useEffect(() => {
+  const resetToSettings = useCallback(() => {
     setDisplayName(settings.display_name);
     setLogoUrl(settings.logo_url ?? '');
     setPrimaryColor(settings.primary_color);
     setTimezone(settings.timezone || 'Asia/Kolkata');
     setLogoPreviewFailed(false);
+    setError(null);
   }, [settings]);
+
+  useEffect(() => {
+    resetToSettings();
+  }, [resetToSettings]);
+
+  const isDirty =
+    displayName !== settings.display_name ||
+    logoUrl !== (settings.logo_url ?? '') ||
+    primaryColor !== settings.primary_color ||
+    timezone !== (settings.timezone || 'Asia/Kolkata');
 
   const trimmedColor = primaryColor.trim().toUpperCase();
   const validColor = isValidHexColor(trimmedColor);
@@ -213,7 +224,16 @@ export function BrandingPage() {
                 )}
               </div>
 
-              <div className="flex justify-end border-t border-slate-200 pt-4">
+              <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={submitting || !isDirty}
+                  onClick={resetToSettings}
+                  icon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+                >
+                  Reset Draft
+                </Button>
                 <Button
                   type="submit"
                   variant="primary"

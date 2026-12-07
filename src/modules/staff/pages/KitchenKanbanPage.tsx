@@ -44,6 +44,12 @@ const COLUMNS: KanbanColumn[] = [
   },
 ];
 
+const QUICK_REJECTION_REASONS = [
+  'Item unexpectedly sold out',
+  'Kitchen capacity reached for slot',
+  'Counter closing shortly',
+] as const;
+
 export function KitchenKanbanPage() {
   const navigate = useNavigate();
   const { pushToast } = useToast();
@@ -314,6 +320,29 @@ export function KitchenKanbanPage() {
       >
         <form id="reject-order-form" onSubmit={handleRejectSubmit} className="space-y-3">
           {rejectError && <ErrorBanner title="Rejection Failed" message={rejectError} />}
+          <div>
+            <span className="block text-xs font-medium text-slate-700">Quick Reasons</span>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {QUICK_REJECTION_REASONS.map((preset) => {
+                const selected = rejectReason.trim() === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={rejectSubmitting}
+                    onClick={() => setRejectReason(preset)}
+                    className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                      selected
+                        ? 'border-rose-300 bg-rose-50 font-medium text-rose-700'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <div>
             <label htmlFor="reject-reason" className="block text-xs font-medium text-slate-700">
               Rejection Reason
