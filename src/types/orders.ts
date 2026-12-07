@@ -3,9 +3,11 @@ import type { OrderStatus } from './enums';
 export interface KitchenOrderItemDto {
   id: string;
   menu_item_id: string;
-  name: string;
+  name?: string;
+  item_name?: string;
   quantity: number;
-  is_veg: boolean;
+  is_veg?: boolean;
+  veg_non_veg?: string;
   notes?: string | null;
 }
 
@@ -29,14 +31,17 @@ export interface KitchenOrderDto {
 export interface KitchenQueueResponse {
   canteen_id: string;
   canteen_name?: string;
-  estimated_wait_minutes: number;
+  estimated_wait_minutes?: number;
+  metrics?: {
+    estimated_wait_minutes?: number;
+  };
   active_count: number;
   orders: KitchenOrderDto[];
 }
 
 export interface UpdateOrderStatusRequest {
   status: OrderStatus;
-  rejection_reason?: string;
+  cancellation_reason?: string;
 }
 
 export interface BatchPrepareRequest {
@@ -44,7 +49,7 @@ export interface BatchPrepareRequest {
 }
 
 export interface BatchPrepareResponse {
-  updated_ids: string[];
+  order_ids: string[];
   status: 'PREPARING';
 }
 
@@ -55,7 +60,9 @@ export interface BroadcastDelayRequest {
 }
 
 export interface BroadcastDelayResponse {
-  notified_count: number;
+  notified_count?: number;
+  notifications_attempted?: number;
+  affected_orders_count?: number;
   slot_label: string;
   delay_minutes: number;
 }
@@ -63,6 +70,7 @@ export interface BroadcastDelayResponse {
 export interface VerifyPickupRequest {
   order_id?: string;
   otp?: string;
+  otp_code?: string;
   qr_token?: string;
 }
 

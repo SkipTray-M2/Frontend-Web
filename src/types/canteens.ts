@@ -26,8 +26,9 @@ export interface MenuItemDto {
   canteen_id: string;
   name: string;
   category: string;
-  price: number;
-  is_veg: boolean;
+  price: number | string;
+  is_veg?: boolean;
+  veg_non_veg?: string;
   is_sold_out: boolean;
   is_special: boolean;
   special_tag: string | null;

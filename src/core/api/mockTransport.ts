@@ -1027,8 +1027,8 @@ export function createMockTransport(): ApiTransport {
           const order = kitchenOrders.find((o) => o.id === orderStatusMatch[1]);
           if (!order) throw normalizeApiError(404, { error: 'Order not found.' });
           order.status = payload.status;
-          if (payload.rejection_reason) {
-            order.rejection_reason = payload.rejection_reason;
+          if (payload.cancellation_reason) {
+            order.rejection_reason = payload.cancellation_reason;
           }
           order.updated_at = new Date().toISOString();
           return { ...order } as T;
@@ -1045,7 +1045,7 @@ export function createMockTransport(): ApiTransport {
             }
           }
           const res: BatchPrepareResponse = {
-            updated_ids: updatedIds,
+            order_ids: updatedIds,
             status: 'PREPARING',
           };
           return res as T;
@@ -1283,7 +1283,7 @@ export function createMockTransport(): ApiTransport {
         const rawBody = options.body as
           | PatchSuperAdminTenantRequest
           | UpdateTenantSettingsRequest;
-        const payload = 'tenant_settings' in rawBody ? rawBody.tenant_settings : rawBody;
+        const payload = 'settings' in rawBody ? rawBody.settings : rawBody;
         if (!isValidHexColor(payload.primary_color)) {
           throw normalizeApiError(400, { code: 'INVALID_COLOR', error: 'Invalid hex color.' });
         }

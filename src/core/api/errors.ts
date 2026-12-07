@@ -51,7 +51,7 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
   }
 
   if (status === 403) {
-    if (rawCode === 'PASSWORD_ROTATION_REQUIRED') {
+    if (rawCode === 'PASSWORD_SETUP_REQUIRED' || rawCode === 'PASSWORD_ROTATION_REQUIRED') {
       return new AppApiError(
         403,
         rawCode,
@@ -153,7 +153,7 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
   }
 
   if (status === 400) {
-    const firstFieldError = extractFirstFieldError(body?.errors);
+    const firstFieldError = extractFirstFieldError(body?.errors ?? body?.details);
     return new AppApiError(
       400,
       rawCode || 'VALIDATION_ERROR',

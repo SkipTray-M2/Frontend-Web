@@ -75,9 +75,9 @@ export function provisionUniAdmin(
   tenantId: string,
   payload: ProvisionUniAdminRequest,
 ): Promise<ProvisionUniAdminResponse> {
-  const body: ProvisionUniAdminRequest = {
+  const body = {
     email: payload.email,
-    full_name: payload.full_name,
+    name: payload.full_name,
     ...(payload.password ? { password: payload.password } : {}),
   };
   return apiRequest<ProvisionUniAdminResponse>(
@@ -105,11 +105,22 @@ export function provisionCanteenAdmin(
   });
 }
 
+function normalizeConsumerStrike(
+  raw: ConsumerStrikeDto & { id?: string },
+): ConsumerStrikeDto {
+  return {
+    ...raw,
+    user_id: raw.user_id ?? raw.id ?? '',
+  };
+}
+
 export async function listConsumerStrikes(
   query: StrikesQuery = {},
   signal?: AbortSignal,
 ): Promise<PaginatedResponse<ConsumerStrikeDto>> {
-  const response = await apiRequest<PaginatedResponse<ConsumerStrikeDto> | ConsumerStrikeDto[]>(
+  const response = await apiRequest<
+    PaginatedResponse<ConsumerStrikeDto & { id?: string }> | (ConsumerStrikeDto & { id?: string })[]
+  >(
     '/api/v1/accounts/strikes',
     {
       query: {
@@ -121,16 +132,20 @@ export async function listConsumerStrikes(
     },
   );
   if (Array.isArray(response)) {
+    const normalized = response.map(normalizeConsumerStrike);
     return {
-      count: response.length,
+      count: normalized.length,
       next: null,
       previous: null,
       page: 1,
-      page_size: response.length || 20,
-      results: response,
+      page_size: normalized.length || 20,
+      results: normalized,
     };
   }
-  return response;
+  return {
+    ...response,
+    results: response.results.map(normalizeConsumerStrike),
+  };
 }
 
 export function resetConsumerStrikes(

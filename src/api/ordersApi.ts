@@ -46,14 +46,19 @@ export function broadcastPrepDelay(
 }
 
 export function verifyPickup(payload: VerifyPickupRequest): Promise<VerifyPickupResponse> {
+  const body: Record<string, unknown> = {
+    ...(payload.order_id ? { order_id: payload.order_id } : {}),
+    ...(payload.otp_code ?? payload.otp ? { otp_code: payload.otp_code ?? payload.otp } : {}),
+    ...(payload.qr_token ? { qr_token: payload.qr_token } : {}),
+  };
   return apiRequest<VerifyPickupResponse>('/api/v1/orders/verify-pickup', {
     method: 'POST',
-    body: payload,
+    body,
   });
 }
 
 export function resetOtpAttempts(orderId: string): Promise<ResetOtpAttemptsResponse> {
-  return apiRequest<ResetOtpAttemptsResponse>(`/api/v1/orders/${orderId}/reset-otp-attempts`, {
+  return apiRequest<ResetOtpAttemptsResponse>(`/api/v1/orders/${orderId}/reset-otp`, {
     method: 'POST',
   });
 }

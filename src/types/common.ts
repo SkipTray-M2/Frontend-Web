@@ -15,4 +15,5 @@ export interface ApiErrorEnvelope {
   active_count?: number;
   attempts_remaining?: number;
   errors?: Record<string, unknown>;
+  details?: unknown;
 }

@@ -134,7 +134,7 @@ export function KitchenKanbanPage() {
     try {
       const updated = await updateOrderStatus(rejectTarget.id, {
         status: 'REJECTED',
-        rejection_reason: rejectReason.trim(),
+        cancellation_reason: rejectReason.trim(),
       });
       applyOrderUpdate(updated);
       pushToast(`Order #${rejectTarget.order_number} rejected.`, 'info');
@@ -165,9 +165,9 @@ export function KitchenKanbanPage() {
     setBatchSubmitting(true);
     try {
       const res = await batchPrepareOrders({ order_ids: selectedOrderIds });
-      applyBatchStatus(res.updated_ids, 'PREPARING');
+      applyBatchStatus(res.order_ids, 'PREPARING');
       pushToast(
-        `Moved ${res.updated_ids.length} order(s) to Preparing.`,
+        `Moved ${res.order_ids.length} order(s) to Preparing.`,
         'success',
       );
       setSelectedOrderIds([]);

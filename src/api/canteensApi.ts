@@ -28,9 +28,12 @@ export function deleteCanteen(canteenId: string): Promise<void> {
   });
 }
 
-export async function listCanteenMenuItems(signal?: AbortSignal): Promise<MenuItemDto[]> {
+export async function listCanteenMenuItems(
+  canteenId: string,
+  signal?: AbortSignal,
+): Promise<MenuItemDto[]> {
   const res = await apiRequest<MenuItemDto[] | PaginatedResponse<MenuItemDto>>(
-    '/api/v1/canteens/items',
+    `/api/v1/canteens/${canteenId}/items`,
     { signal },
   );
   return Array.isArray(res) ? res : res.results;
