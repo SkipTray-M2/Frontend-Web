@@ -7,6 +7,7 @@ export interface MeProfileDto {
   email?: string;
   role: UserRole;
   tenant_id: string | null;
+  tenant_slug?: string | null;
   canteen_id: string | null;
   must_change_password: boolean;
   avatar_url: string | null;
@@ -15,6 +16,7 @@ export interface MeProfileDto {
 export interface UniAdminDto {
   id: string;
   name: string;
+  full_name?: string;
   email: string;
   tenant_id: string;
   tenant_name: string;
@@ -24,21 +26,67 @@ export interface UniAdminDto {
 }
 
 export interface ProvisionUniAdminRequest {
-  tenant_id: string;
-  name: string;
   email: string;
-  password: string;
+  full_name: string;
+  password?: string;
 }
 
 export interface ProvisionUniAdminResponse {
   id: string;
-  name: string;
+  name?: string;
+  full_name?: string;
   email: string;
   role: 'UNI_ADMIN';
   tenant_id: string;
   canteen_id: null;
   must_change_password: true;
+  temporary_password?: string;
   created_at: string;
 }
 
 export type UniAdminListResponse = PaginatedResponse<UniAdminDto> | UniAdminDto[];
+
+export interface CompletePasswordSetupRequest {
+  new_password: string;
+}
+
+export interface ProvisionCanteenAdminRequest {
+  canteen_id: string;
+  name: string;
+  email: string;
+  password?: string;
+}
+
+export interface ProvisionCanteenAdminResponse {
+  id: string;
+  name: string;
+  email: string;
+  role: 'CANTEEN_ADMIN';
+  tenant_id: string;
+  canteen_id: string;
+  must_change_password: true;
+  temporary_password?: string;
+  created_at: string;
+}
+
+export interface ConsumerStrikeDto {
+  user_id: string;
+  name: string;
+  id_number: string;
+  email: string;
+  role: 'STUDENT' | 'TEACHER';
+  strike_count: number;
+  suspended_until: string | null;
+  last_strike_at: string | null;
+  last_strike_reason?: string | null;
+}
+
+export interface StrikesQuery {
+  q?: string;
+  suspended_only?: boolean;
+  page?: number;
+}
+
+export interface ResetStrikesRequest {
+  reason: string;
+}

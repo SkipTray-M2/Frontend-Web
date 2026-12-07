@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { updateTenantSettings } from '../../../api/tenantsApi';
 import { ColorSwatchPreview } from '../../../components/graphics';
@@ -24,6 +25,7 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
   const [primaryColor, setPrimaryColor] = useState('#4F46E5');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [submitting, setSubmitting] = useState(false);
+  const [removingLogo, setRemovingLogo] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -32,10 +34,38 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
     setLogoUrl(tenant.settings.logo_url ?? '');
     setPrimaryColor(tenant.settings.primary_color);
     setTimezone(tenant.settings.timezone || 'Asia/Kolkata');
+    setRemovingLogo(false);
     setError(null);
   }, [tenant]);
 
   if (!tenant) return null;
+
+  const isBusy = submitting || removingLogo;
+  const hasLogo = Boolean(logoUrl.trim());
+  const timezoneOptions = COMMON_IANA_TIMEZONES.includes(
+    timezone as (typeof COMMON_IANA_TIMEZONES)[number],
+  )
+    ? COMMON_IANA_TIMEZONES
+    : ([timezone, ...COMMON_IANA_TIMEZONES] as const);
+
+  const handleRemoveLogo = async () => {
+    if (isBusy) return;
+    setError(null);
+    setRemovingLogo(true);
+    try {
+      const updated = await updateTenantSettings(tenant.id, {
+        ...tenant.settings,
+        logo_url: null,
+      });
+      setLogoUrl('');
+      pushToast(`Logo removed for ${tenant.name}.`, 'success');
+      onSaved(tenant.id, updated);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to remove university logo.'));
+    } finally {
+      setRemovingLogo(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -61,6 +91,7 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
     setSubmitting(true);
     try {
       const updated = await updateTenantSettings(tenant.id, {
+        ...tenant.settings,
         display_name: displayName.trim(),
         logo_url: logoUrl.trim() || null,
         primary_color: primaryColor.toUpperCase(),
@@ -82,13 +113,13 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
       title="White-Label Settings Override"
       description={`${tenant.name} (${tenant.slug}.skiptray.com)`}
       onClose={onClose}
-      disableClose={submitting}
+      disableClose={isBusy}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={submitting}>
+          <Button variant="secondary" onClick={onClose} disabled={isBusy}>
             Cancel
           </Button>
-          <Button type="submit" form="tenant-settings-form" loading={submitting}>
+          <Button type="submit" form="tenant-settings-form" loading={submitting} disabled={removingLogo}>
             Save Settings
           </Button>
         </>
@@ -98,10 +129,11 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
         {error && <ErrorBanner message={error} />}
 
         <ColorSwatchPreview
+          key={logoUrl.trim() || 'no-logo'}
           displayName={displayName}
           slug={tenant.slug}
           primaryColor={primaryColor}
-          logoUrl={logoUrl}
+          logoUrl={logoUrl.trim() || null}
         />
 
         <div>
@@ -119,9 +151,25 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
         </div>
 
         <div>
-          <label htmlFor="settings-logo-url" className="block text-xs font-medium text-slate-700">
-            Logo URL (optional)
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="settings-logo-url" className="block text-xs font-medium text-slate-700">
+              Logo URL (optional)
+            </label>
+            {hasLogo && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                loading={removingLogo}
+                disabled={submitting}
+                onClick={() => void handleRemoveLogo()}
+                icon={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                className="h-6 px-2 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+              >
+                Remove Logo
+              </Button>
+            )}
+          </div>
           <input
             id="settings-logo-url"
             type="url"
@@ -164,7 +212,7 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
             onChange={(e) => setTimezone(e.target.value)}
             className="mt-1.5 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
           >
-            {COMMON_IANA_TIMEZONES.map((tz) => (
+            {timezoneOptions.map((tz) => (
               <option key={tz} value={tz}>
                 {tz}
               </option>

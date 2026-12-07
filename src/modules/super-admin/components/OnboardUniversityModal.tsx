@@ -1,11 +1,10 @@
-import { KeyRound } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { provisionUniAdmin } from '../../../api/accountsApi';
 import { createTenant } from '../../../api/tenantsApi';
 import { ColorSwatchPreview } from '../../../components/graphics';
 import { Button, ErrorBanner, Modal, useToast } from '../../../components/ui';
 import { AppApiError, getErrorMessage } from '../../../core/api';
-import { formatTenantDomain, generateTempPassword } from '../../../core/utils/formatters';
+import { formatTenantDomain } from '../../../core/utils/formatters';
 import {
   COMMON_IANA_TIMEZONES,
   isSafeHttpUrl,
@@ -52,7 +51,7 @@ export function OnboardUniversityModal({
   const [createdTenant, setCreatedTenant] = useState<TenantDto | null>(null);
   const [provisionedCreds, setProvisionedCreds] = useState<{
     email: string;
-    password: string;
+    password?: string;
     adminName: string;
   } | null>(null);
 
@@ -145,8 +144,8 @@ export function OnboardUniversityModal({
         setAdminEmailError('Enter a valid institutional email address.');
         return;
       }
-      if (adminPassword.length < 8) {
-        setFormError('Temporary password must be at least 8 characters.');
+      if (adminPassword && adminPassword.length < 8) {
+        setFormError('Optional password must be at least 8 characters if provided.');
         return;
       }
     }
@@ -160,7 +159,7 @@ export function OnboardUniversityModal({
           name: name.trim(),
           slug: slug.trim(),
           display_name: displayName.trim(),
-          logo_url: logoUrl.trim() || null,
+          ...(logoUrl.trim() ? { logo_url: logoUrl.trim() } : {}),
           primary_color: primaryColor.toUpperCase(),
           timezone: timezone.trim(),
         });
@@ -174,17 +173,21 @@ export function OnboardUniversityModal({
         return;
       }
 
-      const adminRes = await provisionUniAdmin({
-        tenant_id: activeTenant.id,
-        name: adminName.trim(),
+      if (!activeTenant.is_active) {
+        setFormError('Cannot provision a University Admin while the university is suspended.');
+        return;
+      }
+
+      const adminRes = await provisionUniAdmin(activeTenant.id, {
         email: adminEmail.trim().toLowerCase(),
-        password: adminPassword,
+        full_name: adminName.trim(),
+        ...(adminPassword ? { password: adminPassword } : {}),
       });
 
       setProvisionedCreds({
         email: adminRes.email,
-        password: adminPassword,
-        adminName: adminRes.name,
+        password: adminRes.temporary_password ?? (adminPassword || undefined),
+        adminName: adminRes.full_name ?? adminRes.name ?? adminName.trim(),
       });
       pushToast(`${activeTenant.name} and initial University Admin created.`, 'success');
     } catch (err) {
@@ -451,28 +454,22 @@ export function OnboardUniversityModal({
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between">
-                    <label htmlFor="onboard-admin-pw" className="block text-xs font-medium text-slate-700">
-                      Temporary Password
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setAdminPassword(generateTempPassword())}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
-                    >
-                      <KeyRound className="h-3 w-3" aria-hidden="true" />
-                      Generate Strong Temp Password
-                    </button>
-                  </div>
+                  <label htmlFor="onboard-admin-pw" className="block text-xs font-medium text-slate-700">
+                    Password (optional)
+                  </label>
                   <input
                     id="onboard-admin-pw"
-                    type="text"
-                    required
+                    type="password"
+                    autoComplete="new-password"
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
+                    placeholder="Leave blank to generate temporary password on server"
+                    className="mt-1 h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
                   />
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Leave blank to issue a server-generated temporary password, or enter at least 8
+                    characters.
+                  </p>
                 </div>
               </div>
             )}

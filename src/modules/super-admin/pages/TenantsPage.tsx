@@ -55,12 +55,12 @@ export function TenantsPage() {
           },
           signal,
         );
-        setData(res);
+        if (!signal?.aborted) setData(res);
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
         setError(getErrorMessage(err, 'Failed to load universities.'));
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
     },
     [searchQuery, statusFilter, page],
