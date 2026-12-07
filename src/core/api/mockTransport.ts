@@ -1386,7 +1386,7 @@ export function createMockTransport(): ApiTransport {
         if (!tenant) throw normalizeApiError(404, { error: 'Target university not found.' });
         if (!tenant.is_active) throw normalizeApiError(409, { code: 'TENANT_INACTIVE' });
         const normalizedEmail = payload.email.trim().toLowerCase();
-        const trimmedName = payload.full_name.trim();
+        const trimmedName = payload.name.trim();
         if (uniAdmins.some((a) => a.email.toLowerCase() === normalizedEmail)) {
           throw normalizeApiError(409, { code: 'EMAIL_EXISTS' });
         }

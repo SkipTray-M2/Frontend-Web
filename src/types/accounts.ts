@@ -27,7 +27,7 @@ export interface UniAdminDto {
 
 export interface ProvisionUniAdminRequest {
   email: string;
-  full_name: string;
+  name: string;
   password?: string;
 }
 

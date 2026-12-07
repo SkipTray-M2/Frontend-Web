@@ -180,7 +180,7 @@ export function OnboardUniversityModal({
 
       const adminRes = await provisionUniAdmin(activeTenant.id, {
         email: adminEmail.trim().toLowerCase(),
-        full_name: adminName.trim(),
+        name: adminName.trim(),
         ...(adminPassword ? { password: adminPassword } : {}),
       });
 
