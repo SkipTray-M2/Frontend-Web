@@ -1,6 +1,6 @@
 import { CheckCircle2 } from 'lucide-react';
 import { CopyableField } from '../../../components/ui';
-import { formatTenantDomain } from '../../../core/utils/formatters';
+import { formatTenantUrl } from '../../../core/utils/formatters';
 
 interface OnboardingCredentialCardProps {
   universityName: string;
@@ -17,7 +17,7 @@ export function OnboardingCredentialCard({
   email,
   temporaryPassword,
 }: OnboardingCredentialCardProps) {
-  const portalUrl = `https://${formatTenantDomain(tenantSlug)}`;
+  const portalUrl = formatTenantUrl(tenantSlug);
 
   return (
     <div className="space-y-4">

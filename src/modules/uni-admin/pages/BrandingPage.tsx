@@ -5,6 +5,7 @@ import { ColorSwatchPreview } from '../../../components/graphics';
 import { Button, Card, CardBody, ErrorBanner, useToast } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
 import { useTenant } from '../../../core/tenant';
+import { formatTenantDomain } from '../../../core/utils/formatters';
 import {
   COMMON_IANA_TIMEZONES,
   isSafeHttpUrl,
@@ -282,7 +283,7 @@ export function BrandingPage() {
                     {displayName.trim() || 'Campus Dining'}
                   </p>
                   <p className="truncate font-mono text-[11px] text-slate-500">
-                    {tenantSlug ? `${tenantSlug}.skiptray.com` : 'campus.skiptray.com'}
+                    {formatTenantDomain(tenantSlug || 'campus')}
                   </p>
                 </div>
               </div>

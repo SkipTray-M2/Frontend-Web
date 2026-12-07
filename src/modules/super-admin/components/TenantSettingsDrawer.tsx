@@ -4,6 +4,7 @@ import { updateTenantSettings } from '../../../api/tenantsApi';
 import { ColorSwatchPreview } from '../../../components/graphics';
 import { Button, Drawer, ErrorBanner, useToast } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
+import { formatTenantDomain } from '../../../core/utils/formatters';
 import {
   COMMON_IANA_TIMEZONES,
   isSafeHttpUrl,
@@ -54,8 +55,13 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
     setRemovingLogo(true);
     try {
       const updated = await updateTenantSettings(tenant.id, {
-        ...tenant.settings,
+        display_name: tenant.settings.display_name,
         logo_url: null,
+        primary_color: tenant.settings.primary_color,
+        ...(tenant.settings.secondary_color !== undefined
+          ? { secondary_color: tenant.settings.secondary_color }
+          : {}),
+        timezone: tenant.settings.timezone || 'Asia/Kolkata',
       });
       setLogoUrl('');
       pushToast(`Logo removed for ${tenant.name}.`, 'success');
@@ -91,10 +97,12 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
     setSubmitting(true);
     try {
       const updated = await updateTenantSettings(tenant.id, {
-        ...tenant.settings,
         display_name: displayName.trim(),
         logo_url: logoUrl.trim() || null,
         primary_color: primaryColor.toUpperCase(),
+        ...(tenant.settings.secondary_color !== undefined
+          ? { secondary_color: tenant.settings.secondary_color }
+          : {}),
         timezone: timezone.trim(),
       });
       pushToast(`White-label settings updated for ${tenant.name}.`, 'success');
@@ -111,7 +119,7 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
     <Drawer
       open={Boolean(tenant)}
       title="White-Label Settings Override"
-      description={`${tenant.name} (${tenant.slug}.skiptray.com)`}
+      description={`${tenant.name} (${formatTenantDomain(tenant.slug)})`}
       onClose={onClose}
       disableClose={isBusy}
       footer={
