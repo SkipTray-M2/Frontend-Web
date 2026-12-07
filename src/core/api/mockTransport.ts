@@ -1,4 +1,5 @@
 import type {
+  CanteenAdminDto,
   ConsumerStrikeDto,
   MeProfileDto,
   ProvisionCanteenAdminRequest,
@@ -396,6 +397,25 @@ export function createMockTransport(): ApiTransport {
   ];
 
   let newStaffMustChangePassword = true;
+
+  const canteenAdmins: CanteenAdminDto[] = [
+    {
+      id: '44444444-4444-4444-8444-444444444441',
+      name: 'Vikram Hegde',
+      email: 'canteenadmin@rvce.edu',
+      role: 'CANTEEN_ADMIN',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen: {
+        id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+        name: 'Main Mess Hall',
+        code: 'MMH-01',
+        is_active: true,
+      },
+      must_change_password: false,
+      created_at: '2026-10-15T09:05:00Z',
+    },
+  ];
 
   const canteens: CanteenDto[] = [
     {
@@ -851,17 +871,45 @@ export function createMockTransport(): ApiTransport {
           return undefined as T;
         }
 
+        if (path === '/api/v1/accounts/canteen-admins/' && method === 'GET') {
+          const filterCanteenId = String(query.canteen_id ?? '').trim();
+          const filtered = canteenAdmins.filter(
+            (a) =>
+              a.tenant_id === tenant.id &&
+              (!filterCanteenId || a.canteen_id === filterCanteenId),
+          );
+          return paginate(filtered, Number(query.page ?? 1), 20) as T;
+        }
+
         if (path === '/api/v1/accounts/provision-canteen-admin' && method === 'POST') {
           const payload = options.body as ProvisionCanteenAdminRequest;
           const canteen = canteens.find((c) => c.id === payload.canteen_id);
           if (!canteen) throw normalizeApiError(404, { error: 'Canteen not found.' });
           const adminId = crypto.randomUUID();
           const createdAt = new Date().toISOString();
+          const trimmedName = payload.name.trim();
+          const normalizedEmail = payload.email.trim().toLowerCase();
           canteen.assigned_canteen_admin = {
             id: adminId,
-            name: payload.name.trim(),
-            email: payload.email.trim().toLowerCase(),
+            name: trimmedName,
+            email: normalizedEmail,
           };
+          canteenAdmins.unshift({
+            id: adminId,
+            name: trimmedName,
+            email: normalizedEmail,
+            role: 'CANTEEN_ADMIN',
+            tenant_id: tenant.id,
+            canteen_id: canteen.id,
+            canteen: {
+              id: canteen.id,
+              name: canteen.name,
+              code: canteen.code,
+              is_active: canteen.is_active,
+            },
+            must_change_password: true,
+            created_at: createdAt,
+          });
           provisioningLogs.unshift({
             id: `p-log-${Date.now()}`,
             tenant_id: tenant.id,
@@ -870,7 +918,7 @@ export function createMockTransport(): ApiTransport {
             actor_id: me.id,
             actor_name: me.name,
             target_user_id: adminId,
-            target_user_name: payload.name.trim(),
+            target_user_name: trimmedName,
             canteen_id: canteen.id,
             canteen_name: canteen.name,
             action: 'CANTEEN_ADMIN_PROVISIONED',
@@ -881,12 +929,13 @@ export function createMockTransport(): ApiTransport {
           });
           const res: ProvisionCanteenAdminResponse = {
             id: adminId,
-            name: payload.name.trim(),
-            email: payload.email.trim().toLowerCase(),
+            name: trimmedName,
+            email: normalizedEmail,
             role: 'CANTEEN_ADMIN',
             tenant_id: tenant.id,
             canteen_id: canteen.id,
             must_change_password: true,
+            temporary_password: payload.password?.trim() ? payload.password : generateTempPassword(),
             created_at: createdAt,
           };
           return res as T;
