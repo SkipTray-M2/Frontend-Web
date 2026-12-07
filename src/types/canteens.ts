@@ -21,6 +21,12 @@ export interface CreateCanteenRequest {
   is_active?: boolean;
 }
 
+export interface UpdateCanteenRequest {
+  name?: string;
+  code?: string;
+  is_active?: boolean;
+}
+
 export interface MenuItemDto {
   id: string;
   canteen_id: string;

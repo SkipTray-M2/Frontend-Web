@@ -44,10 +44,11 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
       const authAdapter = await getAuthAdapter();
       const session = await authAdapter.getSession();
 
+      const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
       const headers: Record<string, string> = {
-        Accept: 'application/json',
+        Accept: options.responseType === 'text' ? 'text/csv, text/plain, */*' : 'application/json',
       };
-      if (options.body !== undefined) {
+      if (options.body !== undefined && !isFormData) {
         headers['Content-Type'] = 'application/json';
       }
       if (session?.access_token) {
@@ -65,7 +66,12 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
         response = await fetch(buildUrl(baseUrl, path, options.query), {
           method,
           headers,
-          body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+          body:
+            options.body === undefined
+              ? undefined
+              : isFormData
+                ? (options.body as FormData)
+                : JSON.stringify(options.body),
           signal: options.signal,
         });
       } catch (err) {
@@ -77,6 +83,10 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
 
       if (response.status === 204) {
         return undefined as T;
+      }
+
+      if (options.responseType === 'text' && response.ok) {
+        return (await response.text()) as T;
       }
 
       let parsedBody: ApiErrorEnvelope | undefined;

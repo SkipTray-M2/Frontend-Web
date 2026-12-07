@@ -6,6 +6,7 @@ import { BrandingPage } from './pages/BrandingPage';
 import { CanteensPage } from './pages/CanteensPage';
 import { StrikesPage } from './pages/StrikesPage';
 import { UniAuditPage } from './pages/UniAuditPage';
+import { UsersPage } from './pages/UsersPage';
 
 export function UniAdminRoutes() {
   return (
@@ -14,6 +15,7 @@ export function UniAdminRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<Navigate to="canteens" replace />} />
           <Route path="canteens" element={<CanteensPage />} />
+          <Route path="users" element={<UsersPage />} />
           <Route path="branding" element={<BrandingPage />} />
           <Route path="strikes" element={<StrikesPage />} />
           <Route path="audit" element={<UniAuditPage />} />

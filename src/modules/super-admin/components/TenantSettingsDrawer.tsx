@@ -1,8 +1,9 @@
-import { Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { listUniAdmins } from '../../../api/accountsApi';
 import { updateTenantSettings } from '../../../api/tenantsApi';
 import { ColorSwatchPreview } from '../../../components/graphics';
-import { Button, Drawer, ErrorBanner, useToast } from '../../../components/ui';
+import { Button, Drawer, ErrorBanner, StatusPill, useToast } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
 import {
   COMMON_IANA_TIMEZONES,
@@ -10,6 +11,8 @@ import {
   isValidHexColor,
   isValidIanaTimezone,
 } from '../../../core/utils/validators';
+import type { UniAdminDto } from '../../../types/accounts';
+import type { PaginatedResponse } from '../../../types/common';
 import type { TenantDto, TenantSettingsDto } from '../../../types/tenants';
 
 interface TenantSettingsDrawerProps {
@@ -28,6 +31,11 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
   const [removingLogo, setRemovingLogo] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [adminsPage, setAdminsPage] = useState(1);
+  const [adminsData, setAdminsData] = useState<PaginatedResponse<UniAdminDto> | null>(null);
+  const [adminsLoading, setAdminsLoading] = useState(false);
+  const [adminsError, setAdminsError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!tenant) return;
     setDisplayName(tenant.settings.display_name);
@@ -36,7 +44,31 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
     setTimezone(tenant.settings.timezone || 'Asia/Kolkata');
     setRemovingLogo(false);
     setError(null);
+    setAdminsPage(1);
   }, [tenant]);
+
+  useEffect(() => {
+    if (!tenant) return;
+    const controller = new AbortController();
+    setAdminsLoading(true);
+    setAdminsError(null);
+    listUniAdmins({ tenantId: tenant.id, page: adminsPage }, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setAdminsData(res);
+        }
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        setAdminsError(getErrorMessage(err, 'Failed to load University Admins.'));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAdminsLoading(false);
+      });
+    return () => controller.abort();
+  }, [tenant, adminsPage]);
 
   if (!tenant) return null;
 
@@ -218,6 +250,88 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="border-t border-slate-200 pt-4">
+          <div className="mb-2.5 flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              University Admins
+            </h3>
+            {adminsData && (
+              <span className="font-mono text-[11px] tabular-nums text-slate-500">
+                {adminsData.count} total
+              </span>
+            )}
+          </div>
+
+          {adminsError && <ErrorBanner message={adminsError} />}
+
+          {adminsLoading ? (
+            <div className="space-y-2">
+              <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
+              <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
+            </div>
+          ) : !adminsData || adminsData.results.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-3 text-xs text-slate-500">
+              No University Admins provisioned for this tenant yet.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                {adminsData.results.map((admin) => (
+                  <li
+                    key={admin.id}
+                    className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-900">{admin.name}</p>
+                      <p className="truncate text-slate-500">{admin.email}</p>
+                    </div>
+                    <StatusPill
+                      label={admin.must_change_password ? 'Pending' : 'Active'}
+                      tone={admin.must_change_password ? 'amber' : 'emerald'}
+                    />
+                  </li>
+                ))}
+              </ul>
+
+              {(() => {
+                const pageSize = adminsData.page_size ?? 20;
+                const totalPages = Math.max(1, Math.ceil(adminsData.count / pageSize));
+                const hasPrevious = Boolean(adminsData.previous) || adminsPage > 1;
+                const hasNext = Boolean(adminsData.next) || adminsPage < totalPages;
+                return (
+                  <div className="flex items-center justify-between pt-1 text-xs text-slate-600">
+                    <span className="tabular-nums">
+                      Page {adminsPage} of {totalPages}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={!hasPrevious}
+                        onClick={() => setAdminsPage((p) => Math.max(1, p - 1))}
+                        icon={<ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />}
+                      >
+                        Previous
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={!hasNext}
+                        onClick={() => setAdminsPage((p) => p + 1)}
+                      >
+                        Next
+                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
         </div>
       </form>
     </Drawer>

@@ -4,7 +4,8 @@ export type UserRole =
   | 'CANTEEN_ADMIN'
   | 'STAFF'
   | 'STUDENT'
-  | 'TEACHER';
+  | 'TEACHER'
+  | 'GUEST';
 
 export type OrderStatus =
   | 'PLACED'
