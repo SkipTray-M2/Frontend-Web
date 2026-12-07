@@ -33,7 +33,7 @@ export function KpiCard({
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{label}</p>
           {loading ? (
-            <div className="mt-2 h-8 w-20 animate-pulse rounded bg-slate-200" />
+            <div className="skeleton-sweep mt-2 h-8 w-20 rounded" />
           ) : (
             <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">
               {value}

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { EmptyStateVariant } from '../graphics';
 import { EmptyState } from './EmptyState';
 import { SkeletonRows } from './SkeletonLoader';
+import { useDelayedLoading } from './useDelayedLoading';
 
 export interface TableColumn<T> {
   key: string;
@@ -32,7 +33,9 @@ export function DataTable<T>({
   emptyDescription = 'Try adjusting your search or filter criteria.',
   emptyAction,
 }: DataTableProps<T>) {
-  if (loading) {
+  const showDelayedSkeleton = useDelayedLoading(loading && rows.length > 0, 300);
+
+  if ((loading && rows.length === 0) || showDelayedSkeleton) {
     return <SkeletonRows rows={5} columns={columns.length} />;
   }
 

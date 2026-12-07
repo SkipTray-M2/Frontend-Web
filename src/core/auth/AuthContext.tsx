@@ -10,8 +10,8 @@ import {
 import { getMe } from '../../api/accountsApi';
 import { useToast } from '../../components/ui';
 import type { MeProfileDto } from '../../types/accounts';
-import { AppApiError, getErrorMessage, setUnauthorizedHandler } from '../api';
-import { isSafeInternalRedirect } from '../utils/validators';
+import { AppApiError, getErrorMessage, setActiveTenantSlug, setUnauthorizedHandler } from '../api';
+import { isSafeInternalRedirect, isValidSlug } from '../utils/validators';
 import { getAuthAdapter } from './authAdapter';
 import { isWebPortalRole } from './roleRoutes';
 
@@ -29,6 +29,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<MeProfileDto | null>;
   signOut: () => Promise<void>;
   retryVerification: () => Promise<void>;
+  refreshProfile: () => Promise<MeProfileDto | null>;
   resetForbiddenState: () => void;
 }
 
@@ -62,10 +63,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await getMe();
       if (!isWebPortalRole(me.role)) {
         isRoleGateSignOutRef.current = true;
+        setActiveTenantSlug(null);
         updateStatus('forbidden');
         setProfile(null);
         await authAdapter.signOut();
         return null;
+      }
+      if (me.role === 'SUPER_ADMIN') {
+        setActiveTenantSlug(null);
+      } else {
+        const rawSlug = me.tenant_slug?.trim().toLowerCase() ?? '';
+        if (rawSlug && isValidSlug(rawSlug)) {
+          setActiveTenantSlug(rawSlug);
+        }
       }
       setProfile(me);
       setErrorMessage(null);
@@ -74,12 +84,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       if (err instanceof AppApiError && err.status === 403) {
         isRoleGateSignOutRef.current = true;
+        setActiveTenantSlug(null);
         updateStatus('forbidden');
         setProfile(null);
         await authAdapter.signOut();
         return null;
       }
       if (err instanceof AppApiError && err.status === 401) {
+        setActiveTenantSlug(null);
         setProfile(null);
         await authAdapter.signOut();
         updateStatus('unauthenticated');
@@ -185,6 +197,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await verifyCurrentSession();
   }, [updateStatus, verifyCurrentSession]);
 
+  const refreshProfile = useCallback(async (): Promise<MeProfileDto | null> => {
+    return verifyCurrentSession();
+  }, [verifyCurrentSession]);
+
   const resetForbiddenState = useCallback(() => {
     isRoleGateSignOutRef.current = false;
     setProfile(null);
@@ -201,6 +217,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signOut,
         retryVerification,
+        refreshProfile,
         resetForbiddenState,
       }}
     >

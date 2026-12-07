@@ -1,26 +1,126 @@
 import { apiRequest } from '../core/api';
 import type {
+  CompletePasswordSetupRequest,
+  ConsumerStrikeDto,
   MeProfileDto,
+  ProvisionCanteenAdminRequest,
+  ProvisionCanteenAdminResponse,
   ProvisionUniAdminRequest,
   ProvisionUniAdminResponse,
+  ResetStrikesRequest,
+  StrikesQuery,
   UniAdminDto,
   UniAdminListResponse,
 } from '../types/accounts';
 import type { PaginatedResponse } from '../types/common';
 
 export function getMe(signal?: AbortSignal): Promise<MeProfileDto> {
-  return apiRequest<MeProfileDto>('/api/v1/accounts/me', { signal });
+  return apiRequest<MeProfileDto>('/api/v1/accounts/me', {
+    omitTenantHeader: true,
+    signal,
+  });
+}
+
+export function completePasswordSetup(
+  payload: CompletePasswordSetupRequest,
+): Promise<{ must_change_password: false }> {
+  return apiRequest<{ must_change_password: false }>('/api/v1/accounts/complete-password-setup', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+function normalizeUniAdmin(raw: UniAdminDto): UniAdminDto {
+  return {
+    ...raw,
+    name: raw.name || raw.full_name || '',
+  };
+}
+
+export interface ListUniAdminsParams {
+  tenantId?: string;
+  page?: number;
 }
 
 export async function listUniAdmins(
-  tenantId?: string,
+  params: ListUniAdminsParams = {},
   signal?: AbortSignal,
 ): Promise<PaginatedResponse<UniAdminDto>> {
-  const response = await apiRequest<UniAdminListResponse>('/api/v1/accounts/uni-admins', {
-    query: tenantId ? { tenant_id: tenantId } : undefined,
+  const endpoint = params.tenantId
+    ? `/api/v1/super-admin/tenants/${params.tenantId}/uni-admins`
+    : '/api/v1/accounts/uni-admins';
+  const response = await apiRequest<UniAdminListResponse>(endpoint, {
+    query: params.page ? { page: params.page } : undefined,
+    omitTenantHeader: true,
     signal,
   });
 
+  if (Array.isArray(response)) {
+    const normalized = response.map(normalizeUniAdmin);
+    return {
+      count: normalized.length,
+      next: null,
+      previous: null,
+      page: params.page ?? 1,
+      page_size: normalized.length || 20,
+      results: normalized,
+    };
+  }
+  return {
+    ...response,
+    results: response.results.map(normalizeUniAdmin),
+  };
+}
+
+export function provisionUniAdmin(
+  tenantId: string,
+  payload: ProvisionUniAdminRequest,
+): Promise<ProvisionUniAdminResponse> {
+  const body: ProvisionUniAdminRequest = {
+    email: payload.email,
+    full_name: payload.full_name,
+    ...(payload.password ? { password: payload.password } : {}),
+  };
+  return apiRequest<ProvisionUniAdminResponse>(
+    `/api/v1/super-admin/tenants/${tenantId}/uni-admins`,
+    {
+      method: 'POST',
+      body,
+      omitTenantHeader: true,
+    },
+  );
+}
+
+export function provisionCanteenAdmin(
+  payload: ProvisionCanteenAdminRequest,
+): Promise<ProvisionCanteenAdminResponse> {
+  const body: ProvisionCanteenAdminRequest = {
+    canteen_id: payload.canteen_id,
+    name: payload.name,
+    email: payload.email,
+    ...(payload.password ? { password: payload.password } : {}),
+  };
+  return apiRequest<ProvisionCanteenAdminResponse>('/api/v1/accounts/provision-canteen-admin', {
+    method: 'POST',
+    body,
+  });
+}
+
+export async function listConsumerStrikes(
+  query: StrikesQuery = {},
+  signal?: AbortSignal,
+): Promise<PaginatedResponse<ConsumerStrikeDto>> {
+  const response = await apiRequest<PaginatedResponse<ConsumerStrikeDto> | ConsumerStrikeDto[]>(
+    '/api/v1/accounts/strikes',
+    {
+      query: {
+        q: query.q,
+        suspended_only: query.suspended_only,
+        page: query.page,
+      },
+      signal,
+    },
+  );
   if (Array.isArray(response)) {
     return {
       count: response.length,
@@ -34,10 +134,11 @@ export async function listUniAdmins(
   return response;
 }
 
-export function provisionUniAdmin(
-  payload: ProvisionUniAdminRequest,
-): Promise<ProvisionUniAdminResponse> {
-  return apiRequest<ProvisionUniAdminResponse>('/api/v1/accounts/provision-uni-admin', {
+export function resetConsumerStrikes(
+  userId: string,
+  payload: ResetStrikesRequest,
+): Promise<ConsumerStrikeDto> {
+  return apiRequest<ConsumerStrikeDto>(`/api/v1/accounts/${userId}/reset-strikes`, {
     method: 'POST',
     body: payload,
   });
