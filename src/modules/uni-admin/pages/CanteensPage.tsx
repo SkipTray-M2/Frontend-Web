@@ -65,12 +65,6 @@ export function CanteensPage() {
     }
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void loadCanteens(controller.signal);
-    return () => controller.abort();
-  }, [loadCanteens]);
-
   const loadCanteenAdmins = useCallback(
     async (signal?: AbortSignal) => {
       setAdminsLoading(true);
@@ -93,6 +87,12 @@ export function CanteensPage() {
     },
     [adminCanteenFilter, adminPage],
   );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadCanteens(controller.signal);
+    return () => controller.abort();
+  }, [loadCanteens]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -150,21 +150,32 @@ export function CanteensPage() {
       ),
     },
     {
+      key: 'role',
+      header: 'Role',
+      render: (row) => <StatusPill label={row.role} tone="indigo" />,
+    },
+    {
       key: 'canteen',
       header: 'Assigned Canteen',
       render: (row) =>
         row.canteen ? (
-          <div>
-            <p className="text-sm font-medium text-slate-900">{row.canteen.name}</p>
-            <p className="font-mono text-xs text-slate-500">{row.canteen.code}</p>
+          <div className="flex items-center gap-2">
+            <div>
+              <p className="text-sm font-medium text-slate-900">{row.canteen.name}</p>
+              <p className="font-mono text-xs text-slate-500">{row.canteen.code}</p>
+            </div>
+            <StatusPill
+              label={row.canteen.is_active ? 'Active' : 'Inactive'}
+              tone={row.canteen.is_active ? 'emerald' : 'slate'}
+            />
           </div>
         ) : (
-          <span className="text-xs text-slate-400">—</span>
+          <span className="font-mono text-xs text-slate-500">{row.canteen_id}</span>
         ),
     },
     {
-      key: 'password_state',
-      header: 'Account State',
+      key: 'password_status',
+      header: 'Account Status',
       render: (row) => (
         <StatusPill
           label={row.must_change_password ? 'Pending Rotation' : 'Active'}

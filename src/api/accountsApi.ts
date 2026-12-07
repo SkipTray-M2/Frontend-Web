@@ -78,7 +78,7 @@ export function provisionUniAdmin(
 ): Promise<ProvisionUniAdminResponse> {
   const body = {
     email: payload.email,
-    name: payload.full_name,
+    name: payload.name,
     ...(payload.password ? { password: payload.password } : {}),
   };
   return apiRequest<ProvisionUniAdminResponse>(
