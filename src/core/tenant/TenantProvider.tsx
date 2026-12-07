@@ -14,10 +14,13 @@ import { setActiveTenantSlug } from '../api';
 import { useAuth } from '../auth';
 import { isValidHexColor, isValidSlug } from '../utils/validators';
 
+const DEFAULT_SECONDARY_COLOR = '#6366F1';
+
 const DEFAULT_SETTINGS: TenantSettingsDto = {
   display_name: 'SkipTray Campus',
   logo_url: null,
   primary_color: '#4F46E5',
+  secondary_color: DEFAULT_SECONDARY_COLOR,
   timezone: 'Asia/Kolkata',
 };
 
@@ -59,12 +62,20 @@ function deriveThemeTokens(primaryColor: string): {
   return { primary: safeHex, hover, soft };
 }
 
-function applyCssThemeVariables(primaryColor: string): void {
+function applyCssThemeVariables(
+  primaryColor: string,
+  secondaryColor?: string | null,
+): void {
   const tokens = deriveThemeTokens(primaryColor);
+  const trimmedSecondary = secondaryColor?.trim() ?? '';
+  const safeSecondary = isValidHexColor(trimmedSecondary)
+    ? trimmedSecondary.toUpperCase()
+    : DEFAULT_SECONDARY_COLOR;
   const root = document.documentElement.style;
   root.setProperty('--color-primary', tokens.primary);
   root.setProperty('--color-primary-hover', tokens.hover);
   root.setProperty('--color-primary-soft', tokens.soft);
+  root.setProperty('--color-secondary', safeSecondary);
 }
 
 function extractSubdomainSlug(hostname: string): string | null {
@@ -125,7 +136,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     if (isSuperAdminScope) {
       setTenantSlug(null);
       setActiveTenantSlug(null);
-      applyCssThemeVariables(DEFAULT_SETTINGS.primary_color);
+      applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
       return;
     }
 
@@ -144,7 +155,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const refreshTenantSettings = useCallback(async () => {
     if (isSuperAdminScope) {
       setSettings(DEFAULT_SETTINGS);
-      applyCssThemeVariables(DEFAULT_SETTINGS.primary_color);
+      applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
       return;
     }
 
@@ -156,7 +167,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
     if (!isCampusRole && !slugForRequest) {
       setSettings(DEFAULT_SETTINGS);
-      applyCssThemeVariables(DEFAULT_SETTINGS.primary_color);
+      applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
       return;
     }
 
@@ -170,7 +181,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         skipUnauthorizedRedirect: !isCampusRole,
       });
       setSettings(result);
-      applyCssThemeVariables(result.primary_color);
+      applyCssThemeVariables(result.primary_color, result.secondary_color);
       const resolvedSlug =
         profileTenantSlug ??
         (result.slug && isValidSlug(result.slug.trim().toLowerCase())
@@ -184,7 +195,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       // Keep default branding if unauthenticated or endpoint unavailable pre-login
       if (!isCampusRole) {
         setSettings(DEFAULT_SETTINGS);
-        applyCssThemeVariables(DEFAULT_SETTINGS.primary_color);
+        applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
       }
     } finally {
       setLoading(false);
@@ -199,7 +210,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     (next: TenantSettingsDto, slugOverride?: string | null) => {
       setSettings(next);
       if (!isSuperAdminScope) {
-        applyCssThemeVariables(next.primary_color);
+        applyCssThemeVariables(next.primary_color, next.secondary_color);
       }
       if (slugOverride && isValidSlug(slugOverride)) {
         setTenantSlug(slugOverride);
