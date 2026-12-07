@@ -836,7 +836,18 @@ export function createMockTransport(): ApiTransport {
           return created as T;
         }
 
-        const deleteCanteenMatch = /^\/api\/v1\/canteens\/([^/]+)$/.exec(path);
+        const canteenPatchMatch = /^\/api\/v1\/canteens\/([^/]+)\/?$/.exec(path);
+        if (canteenPatchMatch && (method === 'PATCH' || method === 'PUT')) {
+          const target = canteens.find((c) => c.id === canteenPatchMatch[1]);
+          if (!target) throw normalizeApiError(404, { error: 'Canteen not found.' });
+          const payload = options.body as { name?: string; code?: string; is_active?: boolean };
+          if (payload.name !== undefined) target.name = payload.name.trim();
+          if (payload.code !== undefined) target.code = payload.code.trim().toUpperCase();
+          if (payload.is_active !== undefined) target.is_active = payload.is_active;
+          return { ...target } as T;
+        }
+
+        const deleteCanteenMatch = /^\/api\/v1\/canteens\/([^/]+)\/?$/.exec(path);
         if (deleteCanteenMatch && method === 'DELETE') {
           const idx = canteens.findIndex((c) => c.id === deleteCanteenMatch[1]);
           if (idx === -1) throw normalizeApiError(404, { error: 'Canteen not found.' });
@@ -849,6 +860,23 @@ export function createMockTransport(): ApiTransport {
           }
           canteens.splice(idx, 1);
           return undefined as T;
+        }
+
+        if (path === '/api/v1/accounts/canteen-admins/' && method === 'GET') {
+          const filterCid = options.query?.canteen_id ? String(options.query.canteen_id) : '';
+          const rows = canteens
+            .filter((c) => c.tenant_id === tenant.id && c.assigned_canteen_admin && (!filterCid || c.id === filterCid))
+            .map((c) => ({
+              id: c.assigned_canteen_admin!.id,
+              name: c.assigned_canteen_admin!.name,
+              email: c.assigned_canteen_admin!.email,
+              role: 'CANTEEN_ADMIN' as const,
+              tenant_id: c.tenant_id,
+              canteen_id: c.id,
+              canteen: { id: c.id, name: c.name, code: c.code, is_active: c.is_active },
+              must_change_password: false,
+            }));
+          return { count: rows.length, next: null, previous: null, page: 1, page_size: 25, results: rows } as T;
         }
 
         if (path === '/api/v1/accounts/provision-canteen-admin' && method === 'POST') {

@@ -44,6 +44,23 @@ export interface ProvisionUniAdminResponse {
   created_at: string;
 }
 
+export interface CanteenAdminDto {
+  id: string;
+  name: string;
+  email: string;
+  role: 'CANTEEN_ADMIN';
+  tenant_id: string;
+  canteen_id: string;
+  canteen: {
+    id: string;
+    name: string;
+    code: string;
+    is_active: boolean;
+  } | null;
+  must_change_password: boolean;
+  created_at?: string;
+}
+
 export type UniAdminListResponse = PaginatedResponse<UniAdminDto> | UniAdminDto[];
 
 export interface CompletePasswordSetupRequest {
@@ -67,6 +84,23 @@ export interface ProvisionCanteenAdminResponse {
   must_change_password: true;
   temporary_password?: string;
   created_at: string;
+}
+
+export interface CanteenAdminDto {
+  id: string;
+  name: string;
+  email: string;
+  role: 'CANTEEN_ADMIN';
+  tenant_id: string;
+  canteen_id: string;
+  canteen: {
+    id: string;
+    name: string;
+    code: string;
+    is_active: boolean;
+  } | null;
+  must_change_password: boolean;
+  created_at?: string;
 }
 
 export interface ConsumerStrikeDto {

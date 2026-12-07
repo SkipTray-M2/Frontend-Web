@@ -1,5 +1,6 @@
 import { apiRequest } from '../core/api';
 import type {
+  CanteenAdminDto,
   CompletePasswordSetupRequest,
   ConsumerStrikeDto,
   MeProfileDto,
@@ -103,6 +104,33 @@ export function provisionCanteenAdmin(
     method: 'POST',
     body,
   });
+}
+
+export async function listCanteenAdmins(
+  params: { canteen_id?: string; page?: number } = {},
+  signal?: AbortSignal,
+): Promise<PaginatedResponse<CanteenAdminDto>> {
+  const response = await apiRequest<PaginatedResponse<CanteenAdminDto> | CanteenAdminDto[]>(
+    '/api/v1/accounts/canteen-admins/',
+    {
+      query: {
+        canteen_id: params.canteen_id,
+        page: params.page,
+      },
+      signal,
+    },
+  );
+  if (Array.isArray(response)) {
+    return {
+      count: response.length,
+      next: null,
+      previous: null,
+      page: params.page ?? 1,
+      page_size: response.length || 20,
+      results: response,
+    };
+  }
+  return response;
 }
 
 function normalizeConsumerStrike(

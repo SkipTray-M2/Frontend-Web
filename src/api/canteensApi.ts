@@ -3,6 +3,7 @@ import type {
   CanteenDto,
   CreateCanteenRequest,
   MenuItemDto,
+  UpdateCanteenRequest,
   UpdateSoldOutRequest,
   UpdateSpecialRequest,
 } from '../types/canteens';
@@ -18,6 +19,16 @@ export async function listCanteens(signal?: AbortSignal): Promise<CanteenDto[]> 
 export function createCanteen(payload: CreateCanteenRequest): Promise<CanteenDto> {
   return apiRequest<CanteenDto>('/api/v1/canteens/', {
     method: 'POST',
+    body: payload,
+  });
+}
+
+export function updateCanteen(
+  canteenId: string,
+  payload: UpdateCanteenRequest,
+): Promise<CanteenDto> {
+  return apiRequest<CanteenDto>(`/api/v1/canteens/${canteenId}/`, {
+    method: 'PATCH',
     body: payload,
   });
 }
