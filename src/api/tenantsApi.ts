@@ -3,6 +3,7 @@ import type { PaginatedResponse } from '../types/common';
 import type {
   CreateTenantRequest,
   ListTenantsQuery,
+  PatchSuperAdminTenantRequest,
   TenantDto,
   TenantSettingsDto,
   TenantStatusResponseDto,
@@ -32,6 +33,7 @@ export async function listTenants(
       is_active: query.is_active,
       page: query.page,
     },
+    omitTenantHeader: true,
     signal,
   });
   return {
@@ -59,15 +61,49 @@ export async function createTenant(payload: CreateTenantRequest): Promise<Tenant
   const res = await apiRequest<TenantDto>('/api/v1/tenants/', {
     method: 'POST',
     body: payload,
+    omitTenantHeader: true,
   });
   return normalizeTenant(res);
 }
 
-export function updateTenantSettings(
+export async function updateTenantSettings(
   tenantId: string,
   payload: UpdateTenantSettingsRequest,
 ): Promise<TenantSettingsDto> {
-  return apiRequest<TenantSettingsDto>(`/api/v1/tenants/${tenantId}/settings`, {
+  const body: PatchSuperAdminTenantRequest = {
+    tenant_settings: {
+      ...payload,
+      logo_url: payload.logo_url ?? null,
+    },
+  };
+  const res = await apiRequest<
+    TenantSettingsDto | (TenantDto & { tenant_settings?: TenantSettingsDto })
+  >(`/api/v1/super-admin/tenants/${tenantId}`, {
+    method: 'PATCH',
+    body,
+    omitTenantHeader: true,
+  });
+  if ('settings' in res && res.settings) return res.settings;
+  if ('tenant_settings' in res && res.tenant_settings) return res.tenant_settings;
+  if ('name' in res && 'slug' in res) return normalizeTenant(res).settings;
+  return res;
+}
+
+export function getCurrentTenantSettings(
+  tenantSlug?: string | null,
+  options?: { skipUnauthorizedRedirect?: boolean; signal?: AbortSignal },
+): Promise<TenantSettingsDto> {
+  return apiRequest<TenantSettingsDto>('/api/v1/tenants/current/settings', {
+    tenantSlug,
+    skipUnauthorizedRedirect: options?.skipUnauthorizedRedirect,
+    signal: options?.signal,
+  });
+}
+
+export function updateCurrentTenantSettings(
+  payload: UpdateTenantSettingsRequest,
+): Promise<TenantSettingsDto> {
+  return apiRequest<TenantSettingsDto>('/api/v1/tenants/current/settings', {
     method: 'PUT',
     body: payload,
   });
@@ -80,11 +116,13 @@ export function toggleTenantStatus(
   return apiRequest<TenantStatusResponseDto>(`/api/v1/tenants/${tenantId}/status`, {
     method: 'PATCH',
     body: { is_active: isActive },
+    omitTenantHeader: true,
   });
 }
 
 export function deleteTenant(tenantId: string): Promise<void> {
   return apiRequest<void>(`/api/v1/tenants/${tenantId}`, {
     method: 'DELETE',
+    omitTenantHeader: true,
   });
 }

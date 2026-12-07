@@ -2,7 +2,9 @@ export interface TenantSettingsDto {
   display_name: string;
   logo_url: string | null;
   primary_color: string;
+  secondary_color?: string | null;
   timezone: string;
+  slug?: string;
 }
 
 export interface TenantDto {
@@ -23,6 +25,7 @@ export interface CreateTenantRequest {
   display_name: string;
   logo_url?: string | null;
   primary_color: string;
+  secondary_color?: string | null;
   timezone: string;
 }
 
@@ -30,7 +33,12 @@ export interface UpdateTenantSettingsRequest {
   display_name: string;
   logo_url?: string | null;
   primary_color: string;
+  secondary_color?: string | null;
   timezone: string;
+}
+
+export interface PatchSuperAdminTenantRequest {
+  tenant_settings: UpdateTenantSettingsRequest;
 }
 
 export interface ToggleTenantStatusRequest {

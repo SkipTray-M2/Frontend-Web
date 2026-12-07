@@ -1,0 +1,210 @@
+import { Check, Clock, Flame, QrCode, XCircle } from 'lucide-react';
+import { Button } from '../../../components/ui';
+import type { OrderStatus } from '../../../types/enums';
+import type { KitchenOrderDto } from '../../../types/orders';
+
+interface OrderTicketCardProps {
+  order: KitchenOrderDto;
+  nowMs: number;
+  highlighted: boolean;
+  selected: boolean;
+  busy: boolean;
+  onToggleSelect: (orderId: string) => void;
+  onTransitionStatus: (order: KitchenOrderDto, nextStatus: OrderStatus) => void;
+  onRequestReject: (order: KitchenOrderDto) => void;
+  onVerifyPickup: (orderId: string) => void;
+}
+
+function formatReadyCountdown(targetIso: string, nowMs: number): {
+  label: string;
+  toneClass: string;
+} {
+  const targetMs = new Date(targetIso).getTime();
+  if (Number.isNaN(targetMs)) {
+    return { label: targetIso, toneClass: 'text-slate-600 bg-slate-100' };
+  }
+  const diffSec = Math.floor((targetMs - nowMs) / 1000);
+  const absSec = Math.abs(diffSec);
+  const mins = Math.floor(absSec / 60);
+  const secs = absSec % 60;
+  const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+  if (diffSec < 0) {
+    return {
+      label: `-${formatted} overdue`,
+      toneClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    };
+  }
+  if (diffSec <= 180) {
+    return {
+      label: `${formatted} left`,
+      toneClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    };
+  }
+  return {
+    label: `${formatted} left`,
+    toneClass: 'bg-slate-100 text-slate-700 border-slate-200',
+  };
+}
+
+export function OrderTicketCard({
+  order,
+  nowMs,
+  highlighted,
+  selected,
+  busy,
+  onToggleSelect,
+  onTransitionStatus,
+  onRequestReject,
+  onVerifyPickup,
+}: OrderTicketCardProps) {
+  const countdown = formatReadyCountdown(order.target_ready_by_time, nowMs);
+  const canBatchSelect = order.status === 'ACCEPTED';
+
+  return (
+    <article
+      className={`rounded-xl border bg-white p-3.5 shadow-xs transition-all ${
+        highlighted
+          ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-400'
+          : selected
+            ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary-soft)]'
+            : 'border-slate-200'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2">
+          {canBatchSelect && (
+            <input
+              type="checkbox"
+              checked={selected}
+              disabled={busy}
+              onChange={() => onToggleSelect(order.id)}
+              aria-label={`Select order #${order.order_number} for batch preparation`}
+              className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[var(--color-primary)]"
+            />
+          )}
+          <span className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
+            #{order.order_number}
+          </span>
+        </div>
+
+        <span
+          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase ${
+            order.is_takeaway
+              ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
+              : 'bg-slate-800 text-white'
+          }`}
+        >
+          {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
+        </span>
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">
+          {order.pickup_time}
+        </span>
+        {order.status !== 'READY' && (
+          <span
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono font-semibold tabular-nums ${countdown.toneClass}`}
+          >
+            <Clock className="h-3 w-3" aria-hidden="true" />
+            {countdown.label}
+          </span>
+        )}
+      </div>
+
+      <ul className="mt-3 divide-y divide-slate-100 border-t border-b border-slate-100 py-1.5">
+        {order.items.map((item) => (
+          <li key={item.id} className="flex items-start justify-between gap-2 py-1 text-sm">
+            <div className="flex items-start gap-2">
+              <span
+                title={item.is_veg ? 'Veg' : 'Non-Veg'}
+                aria-label={item.is_veg ? 'Vegetarian' : 'Non-Vegetarian'}
+                className={`mt-1 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border ${
+                  item.is_veg ? 'border-emerald-600' : 'border-rose-600'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    item.is_veg ? 'bg-emerald-600' : 'bg-rose-600'
+                  }`}
+                />
+              </span>
+              <div>
+                <p className="font-medium text-slate-900">
+                  <span className="font-bold tabular-nums">{item.quantity}×</span> {item.name}
+                </p>
+                {item.notes && <p className="text-xs text-amber-700">Note: {item.notes}</p>}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {order.status === 'PLACED' && (
+          <>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={busy}
+              onClick={() => onTransitionStatus(order, 'ACCEPTED')}
+              icon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
+              className="flex-1"
+            >
+              Accept
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => onRequestReject(order)}
+              icon={<XCircle className="h-3.5 w-3.5 text-rose-600" aria-hidden="true" />}
+              className="text-rose-600 hover:bg-rose-50"
+            >
+              Reject
+            </Button>
+          </>
+        )}
+
+        {order.status === 'ACCEPTED' && (
+          <Button
+            variant="primary"
+            size="sm"
+            loading={busy}
+            onClick={() => onTransitionStatus(order, 'PREPARING')}
+            icon={<Flame className="h-3.5 w-3.5" aria-hidden="true" />}
+            className="w-full"
+          >
+            Start Preparing
+          </Button>
+        )}
+
+        {order.status === 'PREPARING' && (
+          <Button
+            variant="primary"
+            size="sm"
+            loading={busy}
+            onClick={() => onTransitionStatus(order, 'READY')}
+            icon={<Check className="h-3.5 w-3.5" aria-hidden="true" />}
+            className="w-full"
+          >
+            Mark Ready
+          </Button>
+        )}
+
+        {order.status === 'READY' && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => onVerifyPickup(order.id)}
+            icon={<QrCode className="h-3.5 w-3.5" aria-hidden="true" />}
+            className="w-full"
+          >
+            Verify Pickup
+          </Button>
+        )}
+      </div>
+    </article>
+  );
+}

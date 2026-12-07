@@ -8,6 +8,7 @@ import {
   CopyableField,
   DataTable,
   ErrorBanner,
+  Pagination,
   SelectFilter,
   StatusPill,
   type TableColumn,
@@ -15,36 +16,55 @@ import {
 import { getErrorMessage } from '../../../core/api';
 import { formatAuditTimestamp, formatTenantDomain } from '../../../core/utils/formatters';
 import type { UniAdminDto } from '../../../types/accounts';
+import type { PaginatedResponse } from '../../../types/common';
 import type { TenantDto } from '../../../types/tenants';
 import { ProvisionUniAdminModal } from '../components/ProvisionUniAdminModal';
 
 export function AdminsPage() {
   const [tenantFilter, setTenantFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [inferredPageSize, setInferredPageSize] = useState(20);
   const [tenants, setTenants] = useState<TenantDto[]>([]);
-  const [admins, setAdmins] = useState<UniAdminDto[]>([]);
+  const [data, setData] = useState<PaginatedResponse<UniAdminDto> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listAllTenantsSummary(controller.signal)
+      .then(setTenants)
+      .catch(() => {
+        // Non-blocking: admin directory still renders while tenant filter options load.
+      });
+    return () => controller.abort();
+  }, []);
 
   const loadData = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
       setError(null);
       try {
-        const [adminRes, tenantList] = await Promise.all([
-          listUniAdmins(tenantFilter || undefined, signal),
-          listAllTenantsSummary(signal),
-        ]);
-        setAdmins(adminRes.results);
-        setTenants(tenantList);
+        const adminRes = await listUniAdmins(
+          { tenantId: tenantFilter || undefined, page },
+          signal,
+        );
+        if (!signal?.aborted) {
+          setData(adminRes);
+          if (adminRes.page_size) {
+            setInferredPageSize(adminRes.page_size);
+          } else if (adminRes.next && adminRes.results.length > 0) {
+            setInferredPageSize(adminRes.results.length);
+          }
+        }
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
         setError(getErrorMessage(err, 'Failed to load University Admins.'));
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
     },
-    [tenantFilter],
+    [tenantFilter, page],
   );
 
   useEffect(() => {
@@ -52,6 +72,8 @@ export function AdminsPage() {
     void loadData(controller.signal);
     return () => controller.abort();
   }, [loadData]);
+
+  const tenantById = new Map(tenants.map((t) => [t.id, t]));
 
   const columns: TableColumn<UniAdminDto>[] = [
     {
@@ -67,12 +89,20 @@ export function AdminsPage() {
     {
       key: 'tenant',
       header: 'University',
-      render: (row) => (
-        <div>
-          <p className="text-slate-900">{row.tenant_name}</p>
-          <p className="font-mono text-xs text-slate-500">{formatTenantDomain(row.tenant_slug)}</p>
-        </div>
-      ),
+      render: (row) => {
+        const tenant = tenantById.get(row.tenant_id);
+        const tenantDisplayName =
+          tenant?.settings.display_name || row.tenant_name || tenant?.name || row.tenant_id || '—';
+        const tenantSlug = row.tenant_slug || tenant?.slug;
+        return (
+          <div>
+            <p className="text-slate-900">{tenantDisplayName}</p>
+            {tenantSlug && (
+              <p className="font-mono text-xs text-slate-500">{formatTenantDomain(tenantSlug)}</p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'rotation',
@@ -126,7 +156,10 @@ export function AdminsPage() {
           <SelectFilter
             id="admins-tenant-filter"
             value={tenantFilter}
-            onChange={setTenantFilter}
+            onChange={(val) => {
+              setTenantFilter(val);
+              setPage(1);
+            }}
             placeholder="All Universities"
             options={tenants.map((t) => ({ value: t.id, label: t.name }))}
             className="w-full max-w-xs"
@@ -135,20 +168,35 @@ export function AdminsPage() {
 
         <DataTable
           columns={columns}
-          rows={admins}
+          rows={data?.results ?? []}
           rowKey={(row) => row.id}
           loading={loading}
           emptyVariant="admins"
           emptyTitle="No University Admins found"
           emptyDescription="Provision a University Admin for an active tenant to get started."
         />
+
+        {data && data.count > 0 && (
+          <Pagination
+            page={page}
+            pageSize={data.page_size ?? inferredPageSize}
+            totalCount={data.count}
+            onPageChange={setPage}
+          />
+        )}
       </Card>
 
       <ProvisionUniAdminModal
         open={modalOpen}
         tenants={tenants}
         onClose={() => setModalOpen(false)}
-        onProvisioned={() => void loadData()}
+        onProvisioned={() => {
+          if (page !== 1) {
+            setPage(1);
+          } else {
+            void loadData();
+          }
+        }}
       />
     </div>
   );

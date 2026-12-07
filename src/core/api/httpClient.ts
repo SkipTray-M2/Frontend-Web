@@ -1,7 +1,26 @@
 import type { ApiErrorEnvelope } from '../../types/common';
 import { getAuthAdapter } from '../auth/authAdapter';
 import { normalizeApiError } from './errors';
-import { notifyUnauthorized, type ApiTransport, type RequestOptions } from './transport';
+import {
+  getActiveTenantSlug,
+  notifyUnauthorized,
+  type ApiTransport,
+  type RequestOptions,
+} from './transport';
+
+function isTenantHeaderExemptPath(path: string): boolean {
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return (
+    normalized === '/api/v1/platform' ||
+    normalized.startsWith('/api/v1/platform/') ||
+    normalized === '/api/v1/super-admin' ||
+    normalized.startsWith('/api/v1/super-admin/') ||
+    normalized === '/api/v1/audit' ||
+    normalized.startsWith('/api/v1/audit/') ||
+    normalized === '/api/v1/auth/me' ||
+    normalized === '/api/v1/accounts/me'
+  );
+}
 
 function buildUrl(
   baseUrl: string,
@@ -36,7 +55,12 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
       if (session?.access_token) {
         headers['Authorization'] = `Bearer ${session.access_token}`;
       }
-      // Explicitly never set X-Tenant-Slug so Django resolves to platform root ("default").
+      if (!options.omitTenantHeader && !isTenantHeaderExemptPath(path)) {
+        const tenantSlug = options.tenantSlug ?? getActiveTenantSlug();
+        if (tenantSlug) {
+          headers['X-Tenant-Slug'] = tenantSlug;
+        }
+      }
 
       let response: Response;
       try {
@@ -65,7 +89,7 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
       }
 
       if (!response.ok) {
-        if (response.status === 401) {
+        if (response.status === 401 && !options.skipUnauthorizedRedirect) {
           notifyUnauthorized();
         }
         throw normalizeApiError(response.status, parsedBody);

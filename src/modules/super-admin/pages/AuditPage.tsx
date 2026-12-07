@@ -101,7 +101,7 @@ export function AuditPage() {
             },
             signal,
           );
-          setProvData(res);
+          if (!signal?.aborted) setProvData(res);
         } else {
           const res = await listSecurityAudit(
             {
@@ -112,13 +112,13 @@ export function AuditPage() {
             },
             signal,
           );
-          setSecData(res);
+          if (!signal?.aborted) setSecData(res);
         }
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
         setError(getErrorMessage(err, 'Failed to load audit logs.'));
       } finally {
-        setLoading(false);
+        if (!signal?.aborted) setLoading(false);
       }
     },
     [activeTab, tenantId, provAction, secActionType, canteenIdInput, page],

@@ -1,10 +1,17 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
-// TODO(uni-admin / staff agents): import ProtectedRoute from './core/auth' and your module route components here.
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { getHomePathForRole, useAuth } from './core/auth';
+import { StaffRoutes } from './modules/staff/routes';
 import { SuperAdminRoutes } from './modules/super-admin/routes';
+import { UniAdminRoutes } from './modules/uni-admin/routes';
 import { ForbiddenPage } from './pages/ForbiddenPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { SetupPasswordPage } from './pages/SetupPasswordPage';
+
+function PreserveSearchRedirect({ to }: { to: string }) {
+  const location = useLocation();
+  return <Navigate to={`${to}${location.search}`} replace />;
+}
 
 function RoleHomeRedirect() {
   const { status, profile } = useAuth();
@@ -12,7 +19,7 @@ function RoleHomeRedirect() {
   if (status === 'loading') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-primary)] border-t-transparent" />
       </div>
     );
   }
@@ -25,6 +32,10 @@ function RoleHomeRedirect() {
     return <Navigate to="/login" replace />;
   }
 
+  if (profile.must_change_password) {
+    return <Navigate to="/setup-password" replace />;
+  }
+
   const target = getHomePathForRole(profile.role);
   return <Navigate to={target ?? '/403'} replace />;
 }
@@ -34,10 +45,21 @@ export function App() {
     <Routes>
       <Route path="/" element={<RoleHomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/setup-password" element={<SetupPasswordPage />} />
       <Route path="/403" element={<ForbiddenPage />} />
       <Route path="/super-admin/*" element={<SuperAdminRoutes />} />
-      {/* TODO(uni-admin agent): Mount UNI_ADMIN routes at /uni-admin/* wrapped in <ProtectedRoute allowedRoles={['UNI_ADMIN']}> */}
-      {/* TODO(staff agent): Mount STAFF routes at /staff/* wrapped in <ProtectedRoute allowedRoles={['STAFF']}> */}
+      <Route path="/uni-admin/*" element={<UniAdminRoutes />} />
+      <Route path="/staff/*" element={<StaffRoutes />} />
+
+      {/* Direct PRD path aliases preserving query parameters */}
+      <Route path="/canteens" element={<PreserveSearchRedirect to="/uni-admin/canteens" />} />
+      <Route path="/branding" element={<PreserveSearchRedirect to="/uni-admin/branding" />} />
+      <Route path="/strikes" element={<PreserveSearchRedirect to="/uni-admin/strikes" />} />
+      <Route path="/audit" element={<PreserveSearchRedirect to="/uni-admin/audit" />} />
+      <Route path="/kitchen" element={<PreserveSearchRedirect to="/staff/kitchen" />} />
+      <Route path="/handover" element={<PreserveSearchRedirect to="/staff/handover" />} />
+      <Route path="/menu" element={<PreserveSearchRedirect to="/staff/menu" />} />
+
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

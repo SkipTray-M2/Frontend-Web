@@ -4,6 +4,8 @@ import type {
   ProvisioningAuditQuery,
   SecurityAuditLogDto,
   SecurityAuditQuery,
+  StrikeAuditLogDto,
+  StrikeAuditQuery,
 } from '../types/audit';
 import type { PaginatedResponse } from '../types/common';
 
@@ -17,6 +19,7 @@ export function listProvisioningAudit(
       action: query.action,
       page: query.page,
     },
+    omitTenantHeader: true,
     signal,
   });
 }
@@ -32,6 +35,22 @@ export function listSecurityAudit(
       action_type: query.action_type,
       page: query.page,
     },
+    omitTenantHeader: true,
+    signal,
+  });
+}
+
+export function listStrikeAudit(
+  query: StrikeAuditQuery = {},
+  signal?: AbortSignal,
+): Promise<PaginatedResponse<StrikeAuditLogDto>> {
+  return apiRequest<PaginatedResponse<StrikeAuditLogDto>>('/api/v1/audit/strikes', {
+    query: {
+      q: query.q,
+      action: query.action,
+      page: query.page,
+    },
+    omitTenantHeader: true,
     signal,
   });
 }
