@@ -72,8 +72,13 @@ export async function updateTenantSettings(
 ): Promise<TenantSettingsDto> {
   const body: PatchSuperAdminTenantRequest = {
     tenant_settings: {
-      ...payload,
+      display_name: payload.display_name,
       logo_url: payload.logo_url ?? null,
+      primary_color: payload.primary_color,
+      ...(payload.secondary_color !== undefined
+        ? { secondary_color: payload.secondary_color }
+        : {}),
+      timezone: payload.timezone,
     },
   };
   const res = await apiRequest<

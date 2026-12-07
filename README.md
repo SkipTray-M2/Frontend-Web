@@ -1,6 +1,6 @@
-# SkipTray v2 — Super Admin Control Plane (`admin.skiptray.com`)
+# SkipTray v2 — Web Portal
 
-Dedicated React 19 + Vite + TypeScript + Tailwind CSS web console for SkipTray `SUPER_ADMIN` operators. Connects to the externally hosted Django REST API (`/api/v1/`) and Supabase Auth.
+Multi-tenant React 19 + Vite 6 + TypeScript + Tailwind CSS v4 web portal for SkipTray campus dining operations. Connects to the external Django REST API (`/api/v1/`) and Supabase Auth + Realtime.
 
 ## Setup
 
@@ -9,11 +9,11 @@ Dedicated React 19 + Vite + TypeScript + Tailwind CSS web console for SkipTray `
    npm install
    ```
 2. Copy `.env.example` to `.env.local` and configure:
-   - `VITE_API_BASE_URL` — External Django REST API base URL (no trailing slash)
+   - `VITE_API_URL` (or `VITE_API_BASE_URL`) — External Django REST API base URL (no trailing slash)
    - `VITE_SUPABASE_URL` — Supabase project URL
-   - `VITE_SUPABASE_ANON_KEY` — Supabase public anon key (never use `service_role` in frontend)
-   - `VITE_USE_MOCKS` — Set to `true` only in local dev for credential-free mock verification (`false` in production; Vite tree-shakes mocks out of `dist/`)
-3. Start local dev server (`http://localhost:5173`):
+   - `VITE_SUPABASE_ANON_KEY` — Supabase public anon key (never use `service_role` in the frontend)
+   - `VITE_USE_MOCKS` — Set to `true` only in local dev for credential-free mock mode (`false` in production; Vite tree-shakes mocks out of `dist/`)
+3. Start the local dev server (`http://localhost:5173`):
    ```bash
    npm run dev
    ```
@@ -27,40 +27,34 @@ npm run build
 npm run audit:deps
 ```
 
-## Security Notes
+## Portal Modules & Routes
 
-- **In-memory session storage:** Supabase Auth uses a custom in-memory storage adapter (`src/core/supabase/client.ts`) so `SUPER_ADMIN` tokens are never written to `localStorage` or `sessionStorage`.
-- **Platform-root networking:** Requests send `Authorization: Bearer <supabase_jwt>` and never set `X-Tenant-Slug`.
-- **Desktop/tablet only:** Phones (`< 768px` viewport or mobile phone User-Agent) are blocked at the UI gate.
-- **Recommended hosting headers:** Configure `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'; ...`, `Strict-Transport-Security`, and `X-Content-Type-Options: nosniff` at your CDN/reverse proxy, and enforce MFA (`aal2`) + IP allowlisting on the Django/Supabase side for `SUPER_ADMIN`.
+- **Authentication & Guards (`src/pages/`, `src/core/auth/`):**
+  - `/login` — Role-aware sign-in redirecting to the user's portal home (`SUPER_ADMIN` -> `/super-admin`, `UNI_ADMIN` -> `/uni-admin`, `STAFF` / `CANTEEN_ADMIN` -> `/staff`, other roles -> `/403`).
+  - `/setup-password` — Mandatory first-login password rotation (`POST /api/v1/accounts/complete-password-setup`) enforced when `must_change_password === true`.
+  - `/403` and `*` — Forbidden and 404 fallback pages.
 
-## HandOver
+- **Super Admin Control Plane (`src/modules/super-admin/` at `/super-admin/*`, `SUPER_ADMIN`):**
+  - `/super-admin` — Platform metrics and recent provisioning events (`OverviewPage`).
+  - `/super-admin/tenants` — University onboarding (with optional initial `UNI_ADMIN` provisioning), white-label/logo overrides, suspend/activate toggles, and slug-confirmed deletion with `409` active-order guard (`TenantsPage`).
+  - `/super-admin/admins` — Paginated cross-tenant `UNI_ADMIN` directory and provisioning (`AdminsPage`).
+  - `/super-admin/audit` — Global Provisioning and Security audit logs with capped CSV export (`AuditPage`).
+  - Scoped `PhoneAccessGate` restricts `/super-admin/*` to tablet/desktop viewports (`>= 768px`).
 
-### What Has Been Done (2026-12-02)
+- **University Governance Portal (`src/modules/uni-admin/` at `/uni-admin/*`, `UNI_ADMIN`):**
+  - `/uni-admin/canteens` (alias `/canteens`) — Campus canteen directory, creation, `409`-guarded deletion, and `CANTEEN_ADMIN` provisioning with server-generated `temporary_password` support (`CanteensPage`).
+  - `/uni-admin/branding` (alias `/branding`) — White-label branding (`display_name`, `logo_url`, `primary_color`, `timezone`), live preview, and draft reset (`BrandingPage`).
+  - `/uni-admin/strikes` (alias `/strikes`) — Consumer strike and suspension directory with live countdowns and audited strike resets (`StrikesPage`).
+  - `/uni-admin/audit` (alias `/audit`) — Tenant-scoped Provisioning, Strike, and Pickup Security audit logs (`UniAuditPage`).
 
-- **Shared Multi-Module Foundation (`src/core/`, `src/components/`, `src/pages/`):**
-  - Initialized React 19 + Vite 6 + TypeScript (`strict: true`) + Tailwind CSS v4 with light-mode tokens (`#F8FAFC` / `#4F46E5`) and `tabular-nums`.
-  - Built reusable graphics and UI primitives under `src/components/graphics/` and `src/components/ui/` (including `ErrorBoundary`, `DataTable`, `Modal`, `Drawer`, `ConfirmSlugDeleteModal`, `CopyableField`, `StatusPill`, `ToastProvider`).
-  - Implemented role-agnostic auth & networking in `src/core/`:
-    - In-memory Supabase session storage (`src/core/supabase/client.ts`) and `AuthContext` verifying `GET /api/v1/accounts/me`.
-    - Role-based routing in `src/core/auth/roleRoutes.ts` and `src/pages/LoginPage.tsx`: routes `SUPER_ADMIN` -> `/super-admin`, `UNI_ADMIN` -> `/uni-admin`, `STAFF` -> `/staff`, and signs out non-web roles (`STUDENT`, `TEACHER`, `CANTEEN_ADMIN`) to `/403`.
-    - `httpClient` (`src/core/api/httpClient.ts`) attaches `Authorization: Bearer <supabase_jwt>` without `X-Tenant-Slug` and handles `401` redirects.
-    - DEV-only mock transport (`src/core/api/mockTransport.ts`, `src/core/auth/mockAuthAdapter.ts`) tree-shaken out of production `dist/`.
-  - Added web essentials: `public/robots.txt`, `public/sitemap.xml`, `public/favicon.svg`, `NotFoundPage` (`*`), and `ForbiddenPage` (`/403`).
-- **Super Admin Module (`src/modules/super-admin/` at `/super-admin/*`):**
-  - Scoped `PhoneAccessGate` (`src/modules/super-admin/components/PhoneAccessGate.tsx`) strictly to `/super-admin/*` (blocks `< 768px` viewports and mobile phone User-Agents; does not affect `/login`, `/uni-admin/*`, or `/staff/*`).
-  - Implemented all 4 PRD 5A/5B views: **Overview** (`/super-admin`), **University Tenants** (`/super-admin/tenants` with onboard modal + chained `UNI_ADMIN` creation, settings drawer, status modal, slug-confirmed delete modal), **University Admins** (`/super-admin/admins`), and **Global Audit Logs** (`/super-admin/audit` with Provisioning & Security tabs and 1,000-row capped CSV export).
-- **Checks Run:** `npm run typecheck`, `npm run lint` (`0` errors), `npm run build`, and `npm run audit:deps` (`0` high/critical vulnerabilities) all passed.
+- **Kitchen & Counter Staff Portal (`src/modules/staff/` at `/staff/*`, `STAFF` & `CANTEEN_ADMIN`):**
+  - `/staff/kitchen` (alias `/kitchen`) — Live 4-column Kitchen Kanban (`PLACED`, `ACCEPTED`, `PREPARING`, `READY`) with Supabase Realtime updates (`useKitchenRealtime`), audio chime, batch preparation, quick rejection reason presets, and slot prep-delay broadcasts (`KitchenKanbanPage`).
+  - `/staff/handover` (alias `/handover`) — Webcam QR scanning (`html5-qrcode`), USB QR input, 6-digit OTP keypad, `423` OTP lockout handling, `CANTEEN_ADMIN` OTP attempt resets, and physical ID manual override (`CounterHandoverPage`).
+  - `/staff/menu` (alias `/menu`) — Instant sold-out switches, daily special tagging with expiry, and Realtime menu sync (`QuickMenuPage`).
 
-### What Other Devs Need to Do
+## Architecture & Security Notes
 
-1. **Mount `UNI_ADMIN` and `STAFF` Routing in `src/App.tsx`:**
-   - Build your modules under `src/modules/uni-admin/` and `src/modules/staff/`.
-   - Follow the `TODO(uni-admin agent)` and `TODO(staff agent)` comments in `src/App.tsx` to import `ProtectedRoute` and mount:
-     - `/uni-admin/*` wrapped in `<ProtectedRoute allowedRoles={['UNI_ADMIN']}>`
-     - `/staff/*` wrapped in `<ProtectedRoute allowedRoles={['STAFF']}>`
-   - `src/core/auth/roleRoutes.ts` and `src/pages/LoginPage.tsx` already route `UNI_ADMIN` and `STAFF` to `/uni-admin` and `/staff`—no changes to `src/core/auth/` are needed for role routing.
-2. **Campus `X-Tenant-Slug` Header (If Needed for `UNI_ADMIN` / `STAFF`):**
-   - `src/core/api/httpClient.ts` currently omits `X-Tenant-Slug` so `SUPER_ADMIN` targets platform root (`slug="default"`). If campus endpoints require `X-Tenant-Slug`, add an opt-in header option on `RequestOptions` while keeping `SUPER_ADMIN` requests header-free.
-3. **Live Backend & Production Verification:**
-   - Configure `.env.local` (or deployment env vars) with live `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_USE_MOCKS=false`, then verify all flows end-to-end against the hosted Django REST API.
+- **In-memory auth session storage:** `src/core/supabase/client.ts` uses an in-memory `Map` storage adapter so auth tokens are never written to `localStorage` or `sessionStorage`.
+- **Tenant header scoping:** `src/core/api/httpClient.ts` attaches `Authorization: Bearer <supabase_jwt>` and `X-Tenant-Slug` for campus requests, while exempting `/api/v1/platform/*`, `/api/v1/super-admin/*`, `/api/v1/audit/*`, `/api/v1/auth/me`, and `/api/v1/accounts/me`.
+- **Dynamic white-label theming:** `src/core/tenant/TenantProvider.tsx` loads tenant branding from `/api/v1/tenants/current/settings` and sets `--color-primary`, `--color-primary-hover`, `--color-primary-soft`, and `--color-secondary` on `document.documentElement.style`.
+- **Web essentials & hosting headers:** Includes `public/robots.txt`, `public/sitemap.xml`, `public/favicon.svg`, and a global React `ErrorBoundary`. Configure `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'; ...`, `Strict-Transport-Security`, and `X-Content-Type-Options: nosniff` at your CDN/reverse proxy.

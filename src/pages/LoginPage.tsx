@@ -7,6 +7,7 @@ import { getErrorMessage } from '../core/api';
 import { getHomePathForRole, useAuth } from '../core/auth';
 import { isMockModeEnabled } from '../core/config/env';
 import { useTenant } from '../core/tenant';
+import { formatTenantDomain } from '../core/utils/formatters';
 import { isSafeHttpUrl, isSafeInternalRedirect } from '../core/utils/validators';
 
 function resolvePostLoginDestination(roleHome: string, redirectParam: string | null): string {
@@ -114,7 +115,7 @@ export function LoginPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {tenantSlug
-              ? `Campus Portal (${tenantSlug}.skiptray.com) · University Admin & Kitchen Staff`
+              ? `Campus Portal (${formatTenantDomain(tenantSlug)}) · University Admin & Kitchen Staff`
               : 'Authorized access for Super Admin, University Admin, and Kitchen/Counter Staff.'}
           </p>
         </div>

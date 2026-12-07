@@ -14,6 +14,29 @@ export class AppApiError extends Error {
   }
 }
 
+function extractFirstFieldError(value: unknown, keyPath = ''): string | undefined {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    return keyPath ? `${keyPath}: ${trimmed}` : trimmed;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = extractFirstFieldError(item, keyPath);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (value && typeof value === 'object') {
+    for (const [key, nested] of Object.entries(value)) {
+      const nextPath = keyPath ? `${keyPath}.${key}` : key;
+      const found = extractFirstFieldError(nested, nextPath);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
 export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppApiError {
   const rawCode = (body?.code ?? '').toUpperCase();
   const activeOrders = body?.active_orders_count ?? body?.active_count;
@@ -130,11 +153,7 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
   }
 
   if (status === 400) {
-    const firstFieldError = body?.errors
-      ? Object.values(body.errors)
-          .flat()
-          .find((msg) => typeof msg === 'string' && msg.trim().length > 0)
-      : undefined;
+    const firstFieldError = extractFirstFieldError(body?.errors);
     return new AppApiError(
       400,
       rawCode || 'VALIDATION_ERROR',
