@@ -6,6 +6,7 @@ import type {
   UpdateCanteenRequest,
   UpdateSoldOutRequest,
   UpdateSpecialRequest,
+  UpsertMenuItemRequest,
 } from '../types/canteens';
 import type { PaginatedResponse } from '../types/common';
 
@@ -67,5 +68,32 @@ export function updateMenuItemSoldOut(
   return apiRequest<MenuItemDto>(`/api/v1/canteens/items/${itemId}/sold-out`, {
     method: 'PATCH',
     body: payload,
+  });
+}
+
+export function createCanteenMenuItem(
+  canteenId: string,
+  payload: UpsertMenuItemRequest,
+): Promise<MenuItemDto> {
+  return apiRequest<MenuItemDto>(`/api/v1/canteens/${canteenId}/items`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function updateCanteenMenuItem(
+  canteenId: string,
+  itemId: string,
+  payload: Partial<UpsertMenuItemRequest>,
+): Promise<MenuItemDto> {
+  return apiRequest<MenuItemDto>(`/api/v1/canteens/${canteenId}/items/${itemId}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+export function deleteCanteenMenuItem(canteenId: string, itemId: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/canteens/${canteenId}/items/${itemId}`, {
+    method: 'DELETE',
   });
 }

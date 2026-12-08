@@ -118,6 +118,14 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
         body,
       );
     }
+    if (rawCode === 'MENU_ITEM_IN_USE') {
+      return new AppApiError(
+        409,
+        rawCode,
+        body?.error ?? 'Cannot delete this menu item because existing orders reference it. Mark it sold out instead.',
+        body,
+      );
+    }
   }
 
   if (status === 422) {

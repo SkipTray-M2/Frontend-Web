@@ -31,7 +31,7 @@ export function QueueDelayHeaderBar() {
           </span>
           <span className="inline-flex items-center gap-1">
             <Clock className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
-            Est. Wait: <strong className="text-slate-900">{estimatedWaitMinutes}m</strong>
+            Est. Wait: <strong className="text-slate-900">{Number.isFinite(estimatedWaitMinutes) ? estimatedWaitMinutes : 0}m</strong>
           </span>
         </div>
 

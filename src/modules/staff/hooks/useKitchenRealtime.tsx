@@ -125,9 +125,9 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
         if (data.canteen_name) {
           setCanteenName(data.canteen_name);
         }
-        setEstimatedWaitMinutes(
-          data.metrics?.estimated_wait_minutes ?? data.estimated_wait_minutes ?? 0,
-        );
+        const rawWait = data.metrics?.estimated_wait_minutes ?? data.estimated_wait_minutes;
+        const parsedWait = Number(rawWait);
+        setEstimatedWaitMinutes(Number.isFinite(parsedWait) && parsedWait >= 0 ? parsedWait : 0);
 
         if (incomingPlacedIds.length > 0) {
           markOrdersHighlighted(incomingPlacedIds);

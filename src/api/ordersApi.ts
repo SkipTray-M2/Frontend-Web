@@ -1,4 +1,5 @@
 import { apiRequest } from '../core/api';
+import type { OrderStatus } from '../types/enums';
 import type {
   BatchPrepareRequest,
   BatchPrepareResponse,
@@ -13,8 +14,14 @@ import type {
   VerifyPickupResponse,
 } from '../types/orders';
 
-export function getKitchenQueue(signal?: AbortSignal): Promise<KitchenQueueResponse> {
-  return apiRequest<KitchenQueueResponse>('/api/v1/orders/kitchen-queue', { signal });
+export function getKitchenQueue(
+  signal?: AbortSignal,
+  params?: { status?: OrderStatus },
+): Promise<KitchenQueueResponse> {
+  return apiRequest<KitchenQueueResponse>('/api/v1/orders/kitchen-queue', {
+    query: params?.status ? { status: params.status } : undefined,
+    signal,
+  });
 }
 
 export function updateOrderStatus(
