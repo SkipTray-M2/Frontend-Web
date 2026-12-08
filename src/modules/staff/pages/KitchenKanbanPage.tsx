@@ -210,18 +210,18 @@ export function KitchenKanbanPage() {
         />
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4 xl:gap-4">
         {COLUMNS.map((col) => {
           const columnOrders = ordersByStatus[col.status];
           return (
             <section
               key={col.status}
               aria-label={col.title}
-              className={`flex min-h-[26rem] flex-col rounded-xl border border-t-4 border-slate-200 bg-slate-100/70 ${col.accentClass}`}
+              className={`flex min-h-[24rem] min-w-0 flex-col rounded-xl border border-t-4 border-slate-200 bg-slate-100/70 ${col.accentClass}`}
             >
-              <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-semibold text-slate-900">{col.title}</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2.5 xl:px-4 xl:py-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 className="truncate text-sm font-semibold text-slate-900">{col.title}</h2>
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${col.badgeClass}`}
                   >
@@ -243,14 +243,14 @@ export function KitchenKanbanPage() {
                 )}
               </div>
 
-              <div className="flex-1 space-y-3 p-3">
+              <div className="flex-1 space-y-2.5 p-2.5 xl:space-y-3 xl:p-3">
                 {loading && orders.length === 0 ? (
                   <div className="space-y-3">
                     <div className="h-36 animate-pulse rounded-xl bg-white/80" />
                     <div className="h-36 animate-pulse rounded-xl bg-white/80" />
                   </div>
                 ) : columnOrders.length === 0 ? (
-                  <div className="flex h-full min-h-48 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white/50 p-4">
+                  <div className="flex h-full min-h-48 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white/50 p-2 [&>div]:px-2 [&>div]:py-8">
                     <EmptyState
                       title={`No ${col.title.toLowerCase()} orders`}
                       description="Updates stream automatically."
