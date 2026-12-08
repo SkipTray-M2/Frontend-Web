@@ -3,6 +3,7 @@ export const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 export const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const GSTIN_REGEX = /^[0-9A-Z]{15}$/;
 
 export const COMMON_IANA_TIMEZONES = [
   'Asia/Kolkata',
@@ -39,6 +40,10 @@ export function isValidUuid(value: string): boolean {
 
 export function isValidEmail(value: string): boolean {
   return EMAIL_REGEX.test(value.trim());
+}
+
+export function isValidGstin(value: string): boolean {
+  return GSTIN_REGEX.test(value.trim().toUpperCase());
 }
 
 export function isValidIanaTimezone(value: string): boolean {

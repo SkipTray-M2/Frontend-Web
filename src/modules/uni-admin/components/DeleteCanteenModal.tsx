@@ -31,7 +31,7 @@ export function DeleteCanteenModal({ canteen, onClose, onDeleted }: DeleteCantee
     setBlockedOrdersCount(null);
     try {
       await deleteCanteen(canteen.id);
-      pushToast(`Canteen "${canteen.name}" deleted.`, 'success');
+      pushToast(`Canteen "${canteen.name}" and its assigned staff/admin accounts deleted.`, 'success');
       onDeleted(canteen.id);
       onClose();
     } catch (err) {
@@ -101,8 +101,9 @@ export function DeleteCanteenModal({ canteen, onClose, onDeleted }: DeleteCantee
           <p className="text-sm text-slate-600">
             Are you sure you want to permanently remove{' '}
             <span className="font-semibold text-slate-900">{canteen.name}</span> (
-            <code className="font-mono text-xs">{canteen.code}</code>)? This action will fail if any
-            active orders remain open.
+            <code className="font-mono text-xs">{canteen.code}</code>)? All assigned Canteen Admin
+            and Kitchen/Counter Staff accounts for this canteen will also be permanently deleted
+            on cascade. This action will fail if any active orders remain open.
           </p>
         </div>
       )}

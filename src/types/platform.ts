@@ -5,8 +5,8 @@ export interface RecentProvisioningEventDto {
   tenant_id: string;
   tenant_name?: string;
   tenant_slug?: string;
-  actor_id: string;
-  actor_name?: string;
+  actor_id: string | null;
+  actor_name?: string | null;
   target_user_id: string | null;
   target_user_name?: string | null;
   action: ProvisioningAuditAction;

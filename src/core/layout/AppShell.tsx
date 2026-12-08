@@ -1,18 +1,25 @@
 import {
+  ArrowLeftRight,
+  Boxes,
   ChefHat,
+  LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareWarning,
   Palette,
   QrCode,
   ScrollText,
+  Settings2,
   ShieldAlert,
   Sparkles,
   Store,
+  Users,
+  UtensilsCrossed,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { SkipTrayLogo } from '../../components/graphics';
 import { Button, StatusPill } from '../../components/ui';
 import { useAuth } from '../../core/auth';
@@ -41,15 +48,27 @@ const STAFF_NAV: NavItem[] = [
   { to: '/staff/menu', label: 'Quick Menu & Specials', icon: Sparkles },
 ];
 
-function getNavItems(role: UserRole | undefined): NavItem[] {
+const CANTEEN_ADMIN_NAV: NavItem[] = [
+  { to: '/canteen-admin', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/canteen-admin/menu', label: 'Menu Management', icon: UtensilsCrossed },
+  { to: '/canteen-admin/inventory', label: 'Inventory & Stock', icon: Boxes },
+  { to: '/canteen-admin/staff', label: 'Staff Directory', icon: Users },
+  { to: '/canteen-admin/settings', label: 'Schedule & GST', icon: Settings2 },
+  { to: '/canteen-admin/reviews', label: 'Reviews & No-Shows', icon: MessageSquareWarning },
+];
+
+function getNavItems(role: UserRole | undefined, isStaffArea: boolean): NavItem[] {
   if (role === 'UNI_ADMIN') return UNI_ADMIN_NAV;
-  if (role === 'STAFF' || role === 'CANTEEN_ADMIN') return STAFF_NAV;
+  if (role === 'STAFF') return STAFF_NAV;
+  if (role === 'CANTEEN_ADMIN') return isStaffArea ? STAFF_NAV : CANTEEN_ADMIN_NAV;
   return [];
 }
 
-function getRoleSubtitle(role: UserRole | undefined): string {
+function getRoleSubtitle(role: UserRole | undefined, isStaffArea: boolean): string {
   if (role === 'UNI_ADMIN') return 'University Governance';
-  if (role === 'CANTEEN_ADMIN') return 'Canteen Admin · Web Counter';
+  if (role === 'CANTEEN_ADMIN') {
+    return isStaffArea ? 'Canteen Admin · Web Counter' : 'Canteen Admin';
+  }
   if (role === 'STAFF') return 'Kitchen & Counter';
   return 'Campus Portal';
 }
@@ -67,12 +86,14 @@ export function AppShell({
 }: AppShellProps) {
   const { profile, signOut } = useAuth();
   const { settings, tenantSlug } = useTenant();
+  const location = useLocation();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
-  const navItems = getNavItems(profile?.role);
-  const subtitle = getRoleSubtitle(profile?.role);
+  const isStaffArea = location.pathname.startsWith('/staff');
+  const navItems = getNavItems(profile?.role, isStaffArea);
+  const subtitle = getRoleSubtitle(profile?.role, isStaffArea);
   const showCustomLogo = isSafeHttpUrl(settings.logo_url) && !logoError;
 
   const handleSignOut = async () => {
@@ -144,6 +165,31 @@ export function AppShell({
             </NavLink>
           ))}
         </nav>
+
+        {profile?.role === 'CANTEEN_ADMIN' && (
+          <div className="mx-3 mt-1 border-t border-slate-100 pt-3">
+            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              {isStaffArea ? 'Administration' : 'Kitchen Backup'}
+            </p>
+            <NavLink
+              to={isStaffArea ? '/canteen-admin' : '/staff/kitchen'}
+              onClick={() => setDrawerOpen(false)}
+              className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+            >
+              {isStaffArea ? (
+                <>
+                  <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Back to Canteen Admin</span>
+                </>
+              ) : (
+                <>
+                  <ChefHat className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Open Kitchen Counter</span>
+                </>
+              )}
+            </NavLink>
+          </div>
+        )}
       </div>
 
       <div className="border-t border-slate-200 p-4">

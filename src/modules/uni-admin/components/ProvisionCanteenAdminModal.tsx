@@ -1,5 +1,5 @@
 import { Smartphone, UserPlus } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { provisionCanteenAdmin } from '../../../api/accountsApi';
 import {
   Button,
@@ -41,8 +41,10 @@ export function ProvisionCanteenAdminModal({
     canteenName: string;
   } | null>(null);
 
+  const wasOpenRef = useRef(false);
+
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpenRef.current) {
       setCanteenId(defaultCanteenId || canteens[0]?.id || '');
       setName('');
       setEmail('');
@@ -51,6 +53,7 @@ export function ProvisionCanteenAdminModal({
       setCreated(null);
       setSubmitting(false);
     }
+    wasOpenRef.current = open;
   }, [open, defaultCanteenId, canteens]);
 
   const handleClose = () => {
@@ -114,7 +117,7 @@ export function ProvisionCanteenAdminModal({
       }
       footer={
         created ? (
-          <Button variant="primary" onClick={handleClose}>
+          <Button type="button" variant="primary" onClick={handleClose}>
             Done
           </Button>
         ) : (

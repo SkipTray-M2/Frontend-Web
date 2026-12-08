@@ -93,7 +93,7 @@ export function CounterHandoverPage() {
   }, [selectedOrder]);
 
   const submitVerification = useCallback(
-    async (payload: { otp?: string; qr_token?: string }) => {
+    async (payload: { otp_code?: string; qr_token?: string }) => {
       setSubmitting(true);
       setOtpError(null);
       setVerifiedResult(null);
@@ -176,7 +176,7 @@ export function CounterHandoverPage() {
       setOtpError({ message: 'Enter a valid 6-digit pickup OTP.' });
       return;
     }
-    void submitVerification({ otp: cleaned });
+    void submitVerification({ otp_code: cleaned });
   };
 
   const handleQrSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -275,7 +275,7 @@ export function CounterHandoverPage() {
                   Handover verified ({verifiedResult.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}).
                   {verifiedResult.items.length > 0 &&
                     ` Items: ${verifiedResult.items
-                      .map((i) => `${i.quantity}× ${i.name}`)
+                      .map((i) => `${i.quantity}× ${i.item_name ?? i.name ?? 'Menu Item'}`)
                       .join(', ')}`}
                 </p>
               </div>
