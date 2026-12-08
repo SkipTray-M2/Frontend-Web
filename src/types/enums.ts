@@ -24,7 +24,9 @@ export type ProvisioningAuditAction =
   | 'CANTEEN_ADMIN_PROVISIONED'
   | 'STAFF_PROVISIONED'
   | 'STRIKES_RESET'
-  | 'PASSWORD_ROTATED';
+  | 'PASSWORD_ROTATED'
+  | 'CANTEEN_CREATED'
+  | 'CANTEEN_DELETED';
 
 export type SecurityAuditActionType =
   | 'OTP_GENERATED'

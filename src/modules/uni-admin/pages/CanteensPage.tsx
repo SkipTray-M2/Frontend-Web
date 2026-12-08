@@ -482,7 +482,22 @@ export function CanteensPage() {
       <DeleteCanteenModal
         canteen={deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        onDeleted={(id) => setCanteens((prev) => prev.filter((c) => c.id !== id))}
+        onDeleted={(id) => {
+          setCanteens((prev) => prev.filter((c) => c.id !== id));
+          setAdminsData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  results: prev.results.filter((a) => a.canteen_id !== id),
+                }
+              : prev,
+          );
+          if (adminCanteenFilter === id) {
+            setAdminCanteenFilter('');
+          }
+          setAdminPage(1);
+          void loadCanteenAdmins();
+        }}
       />
     </div>
   );

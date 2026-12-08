@@ -237,7 +237,9 @@ export function AuditPage() {
     {
       key: 'actor',
       header: 'Actor',
-      render: (row) => <span className="text-slate-700">{row.actor_name ?? row.actor_id}</span>,
+      render: (row) => (
+        <span className="text-slate-700">{row.actor_name ?? row.actor_id ?? 'Deleted User'}</span>
+      ),
     },
     {
       key: 'target',

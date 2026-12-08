@@ -878,6 +878,52 @@ export function createMockTransport(): ApiTransport {
               active_orders_count: target.active_orders_count,
             });
           }
+
+          const cascadeDeletedIds = new Set<string>();
+          if (target.assigned_canteen_admin?.id) {
+            cascadeDeletedIds.add(target.assigned_canteen_admin.id);
+          }
+          for (let i = canteenAdmins.length - 1; i >= 0; i -= 1) {
+            if (canteenAdmins[i]?.canteen_id === target.id) {
+              cascadeDeletedIds.add(canteenAdmins[i]!.id);
+              canteenAdmins.splice(i, 1);
+            }
+          }
+          for (const log of provisioningLogs) {
+            if (log.canteen_id === target.id) {
+              log.canteen_id = null;
+            }
+            if (log.actor_id && cascadeDeletedIds.has(log.actor_id)) {
+              log.actor_id = null;
+              log.actor_name = null;
+            }
+            if (log.target_user_id && cascadeDeletedIds.has(log.target_user_id)) {
+              log.target_user_id = null;
+              log.target_user_name = null;
+            }
+          }
+          provisioningLogs.unshift({
+            id: `p-log-${Date.now()}`,
+            tenant_id: tenant.id,
+            tenant_name: tenant.name,
+            tenant_slug: tenant.slug,
+            actor_id: me.id,
+            actor_name: me.name,
+            target_user_id: null,
+            target_user_name: null,
+            canteen_id: null,
+            canteen_name: target.name,
+            action: 'CANTEEN_DELETED',
+            target_role: null,
+            ip_address: '127.0.0.1',
+            metadata: {
+              name: target.name,
+              canteen_id: target.id,
+              cascade_deleted_users_count: cascadeDeletedIds.size,
+            },
+            created_at: new Date().toISOString(),
+          });
+
           canteens.splice(idx, 1);
           return undefined as T;
         }
