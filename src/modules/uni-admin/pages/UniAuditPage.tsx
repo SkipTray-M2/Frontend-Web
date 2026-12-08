@@ -177,7 +177,9 @@ export function UniAuditPage() {
       header: 'Actor',
       render: (row) => (
         <div>
-          <p className="text-sm font-medium text-slate-900">{row.actor_name ?? row.actor_id}</p>
+          <p className="text-sm font-medium text-slate-900">
+            {row.actor_name ?? row.actor_id ?? 'Deleted User'}
+          </p>
           {row.ip_address && (
             <p className="font-mono text-[11px] text-slate-500">{row.ip_address}</p>
           )}

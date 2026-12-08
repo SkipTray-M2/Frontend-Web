@@ -63,7 +63,7 @@ export function OrderTicketCard({
 
   return (
     <article
-      className={`rounded-xl border bg-white p-3.5 shadow-xs transition-all ${
+      className={`min-w-0 rounded-xl border bg-white p-3 shadow-xs transition-all xl:p-3.5 ${
         highlighted
           ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-400'
           : selected
@@ -71,7 +71,7 @@ export function OrderTicketCard({
             : 'border-slate-200'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           {canBatchSelect && (
             <input
@@ -114,31 +114,37 @@ export function OrderTicketCard({
       </div>
 
       <ul className="mt-3 divide-y divide-slate-100 border-t border-b border-slate-100 py-1.5">
-        {order.items.map((item) => (
-          <li key={item.id} className="flex items-start justify-between gap-2 py-1 text-sm">
-            <div className="flex items-start gap-2">
-              <span
-                title={item.is_veg ? 'Veg' : 'Non-Veg'}
-                aria-label={item.is_veg ? 'Vegetarian' : 'Non-Vegetarian'}
-                className={`mt-1 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border ${
-                  item.is_veg ? 'border-emerald-600' : 'border-rose-600'
-                }`}
-              >
+        {order.items.map((item) => {
+          const isVeg = item.veg_non_veg
+            ? item.veg_non_veg.toUpperCase() === 'VEG'
+            : Boolean(item.is_veg);
+          const itemName = item.item_name ?? item.name ?? 'Menu Item';
+          return (
+            <li key={item.id} className="flex items-start justify-between gap-2 py-1 text-sm">
+              <div className="flex items-start gap-2">
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    item.is_veg ? 'bg-emerald-600' : 'bg-rose-600'
+                  title={isVeg ? 'Veg' : 'Non-Veg'}
+                  aria-label={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+                  className={`mt-1 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border ${
+                    isVeg ? 'border-emerald-600' : 'border-rose-600'
                   }`}
-                />
-              </span>
-              <div>
-                <p className="font-medium text-slate-900">
-                  <span className="font-bold tabular-nums">{item.quantity}×</span> {item.name}
-                </p>
-                {item.notes && <p className="text-xs text-amber-700">Note: {item.notes}</p>}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isVeg ? 'bg-emerald-600' : 'bg-rose-600'
+                    }`}
+                  />
+                </span>
+                <div className="min-w-0">
+                  <p className="break-words font-medium text-slate-900">
+                    <span className="font-bold tabular-nums">{item.quantity}×</span> {itemName}
+                  </p>
+                  {item.notes && <p className="break-words text-xs text-amber-700">Note: {item.notes}</p>}
+                </div>
               </div>
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

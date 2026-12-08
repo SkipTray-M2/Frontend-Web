@@ -11,7 +11,7 @@ export const ROLE_HOME_PATHS: Partial<Record<UserRole, string>> = {
   SUPER_ADMIN: '/super-admin',
   UNI_ADMIN: '/uni-admin',
   STAFF: '/staff',
-  CANTEEN_ADMIN: '/staff',
+  CANTEEN_ADMIN: '/canteen-admin',
 };
 
 export function isWebPortalRole(role: UserRole): boolean {

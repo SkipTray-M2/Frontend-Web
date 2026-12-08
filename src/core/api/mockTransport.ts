@@ -1,4 +1,5 @@
 import type {
+  CanteenAdminDto,
   ConsumerStrikeDto,
   MeProfileDto,
   ProvisionCanteenAdminRequest,
@@ -396,6 +397,25 @@ export function createMockTransport(): ApiTransport {
   ];
 
   let newStaffMustChangePassword = true;
+
+  const canteenAdmins: CanteenAdminDto[] = [
+    {
+      id: '44444444-4444-4444-8444-444444444441',
+      name: 'Vikram Hegde',
+      email: 'canteenadmin@rvce.edu',
+      role: 'CANTEEN_ADMIN',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen: {
+        id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+        name: 'Main Mess Hall',
+        code: 'MMH-01',
+        is_active: true,
+      },
+      must_change_password: false,
+      created_at: '2026-10-15T09:05:00Z',
+    },
+  ];
 
   const canteens: CanteenDto[] = [
     {
@@ -836,7 +856,18 @@ export function createMockTransport(): ApiTransport {
           return created as T;
         }
 
-        const deleteCanteenMatch = /^\/api\/v1\/canteens\/([^/]+)$/.exec(path);
+        const canteenPatchMatch = /^\/api\/v1\/canteens\/([^/]+)\/?$/.exec(path);
+        if (canteenPatchMatch && (method === 'PATCH' || method === 'PUT')) {
+          const target = canteens.find((c) => c.id === canteenPatchMatch[1]);
+          if (!target) throw normalizeApiError(404, { error: 'Canteen not found.' });
+          const payload = options.body as { name?: string; code?: string; is_active?: boolean };
+          if (payload.name !== undefined) target.name = payload.name.trim();
+          if (payload.code !== undefined) target.code = payload.code.trim().toUpperCase();
+          if (payload.is_active !== undefined) target.is_active = payload.is_active;
+          return { ...target } as T;
+        }
+
+        const deleteCanteenMatch = /^\/api\/v1\/canteens\/([^/]+)\/?$/.exec(path);
         if (deleteCanteenMatch && method === 'DELETE') {
           const idx = canteens.findIndex((c) => c.id === deleteCanteenMatch[1]);
           if (idx === -1) throw normalizeApiError(404, { error: 'Canteen not found.' });
@@ -847,8 +878,71 @@ export function createMockTransport(): ApiTransport {
               active_orders_count: target.active_orders_count,
             });
           }
+
+          const cascadeDeletedIds = new Set<string>();
+          if (target.assigned_canteen_admin?.id) {
+            cascadeDeletedIds.add(target.assigned_canteen_admin.id);
+          }
+          for (let i = canteenAdmins.length - 1; i >= 0; i -= 1) {
+            if (canteenAdmins[i]?.canteen_id === target.id) {
+              cascadeDeletedIds.add(canteenAdmins[i]!.id);
+              canteenAdmins.splice(i, 1);
+            }
+          }
+          for (const log of provisioningLogs) {
+            if (log.canteen_id === target.id) {
+              log.canteen_id = null;
+            }
+            if (log.actor_id && cascadeDeletedIds.has(log.actor_id)) {
+              log.actor_id = null;
+              log.actor_name = null;
+            }
+            if (log.target_user_id && cascadeDeletedIds.has(log.target_user_id)) {
+              log.target_user_id = null;
+              log.target_user_name = null;
+            }
+          }
+          provisioningLogs.unshift({
+            id: `p-log-${Date.now()}`,
+            tenant_id: tenant.id,
+            tenant_name: tenant.name,
+            tenant_slug: tenant.slug,
+            actor_id: me.id,
+            actor_name: me.name,
+            target_user_id: null,
+            target_user_name: null,
+            canteen_id: null,
+            canteen_name: target.name,
+            action: 'CANTEEN_DELETED',
+            target_role: null,
+            ip_address: '127.0.0.1',
+            metadata: {
+              name: target.name,
+              canteen_id: target.id,
+              cascade_deleted_users_count: cascadeDeletedIds.size,
+            },
+            created_at: new Date().toISOString(),
+          });
+
           canteens.splice(idx, 1);
           return undefined as T;
+        }
+
+        if (path === '/api/v1/accounts/canteen-admins/' && method === 'GET') {
+          const filterCid = options.query?.canteen_id ? String(options.query.canteen_id) : '';
+          const rows = canteens
+            .filter((c) => c.tenant_id === tenant.id && c.assigned_canteen_admin && (!filterCid || c.id === filterCid))
+            .map((c) => ({
+              id: c.assigned_canteen_admin!.id,
+              name: c.assigned_canteen_admin!.name,
+              email: c.assigned_canteen_admin!.email,
+              role: 'CANTEEN_ADMIN' as const,
+              tenant_id: c.tenant_id,
+              canteen_id: c.id,
+              canteen: { id: c.id, name: c.name, code: c.code, is_active: c.is_active },
+              must_change_password: false,
+            }));
+          return { count: rows.length, next: null, previous: null, page: 1, page_size: 25, results: rows } as T;
         }
 
         if (path === '/api/v1/accounts/provision-canteen-admin' && method === 'POST') {
@@ -857,11 +951,29 @@ export function createMockTransport(): ApiTransport {
           if (!canteen) throw normalizeApiError(404, { error: 'Canteen not found.' });
           const adminId = crypto.randomUUID();
           const createdAt = new Date().toISOString();
+          const trimmedName = payload.name.trim();
+          const normalizedEmail = payload.email.trim().toLowerCase();
           canteen.assigned_canteen_admin = {
             id: adminId,
-            name: payload.name.trim(),
-            email: payload.email.trim().toLowerCase(),
+            name: trimmedName,
+            email: normalizedEmail,
           };
+          canteenAdmins.unshift({
+            id: adminId,
+            name: trimmedName,
+            email: normalizedEmail,
+            role: 'CANTEEN_ADMIN',
+            tenant_id: tenant.id,
+            canteen_id: canteen.id,
+            canteen: {
+              id: canteen.id,
+              name: canteen.name,
+              code: canteen.code,
+              is_active: canteen.is_active,
+            },
+            must_change_password: true,
+            created_at: createdAt,
+          });
           provisioningLogs.unshift({
             id: `p-log-${Date.now()}`,
             tenant_id: tenant.id,
@@ -870,7 +982,7 @@ export function createMockTransport(): ApiTransport {
             actor_id: me.id,
             actor_name: me.name,
             target_user_id: adminId,
-            target_user_name: payload.name.trim(),
+            target_user_name: trimmedName,
             canteen_id: canteen.id,
             canteen_name: canteen.name,
             action: 'CANTEEN_ADMIN_PROVISIONED',
@@ -881,12 +993,13 @@ export function createMockTransport(): ApiTransport {
           });
           const res: ProvisionCanteenAdminResponse = {
             id: adminId,
-            name: payload.name.trim(),
-            email: payload.email.trim().toLowerCase(),
+            name: trimmedName,
+            email: normalizedEmail,
             role: 'CANTEEN_ADMIN',
             tenant_id: tenant.id,
             canteen_id: canteen.id,
             must_change_password: true,
+            temporary_password: payload.password?.trim() ? payload.password : generateTempPassword(),
             created_at: createdAt,
           };
           return res as T;
@@ -1027,8 +1140,8 @@ export function createMockTransport(): ApiTransport {
           const order = kitchenOrders.find((o) => o.id === orderStatusMatch[1]);
           if (!order) throw normalizeApiError(404, { error: 'Order not found.' });
           order.status = payload.status;
-          if (payload.rejection_reason) {
-            order.rejection_reason = payload.rejection_reason;
+          if (payload.cancellation_reason) {
+            order.rejection_reason = payload.cancellation_reason;
           }
           order.updated_at = new Date().toISOString();
           return { ...order } as T;
@@ -1045,7 +1158,7 @@ export function createMockTransport(): ApiTransport {
             }
           }
           const res: BatchPrepareResponse = {
-            updated_ids: updatedIds,
+            order_ids: updatedIds,
             status: 'PREPARING',
           };
           return res as T;
@@ -1283,7 +1396,7 @@ export function createMockTransport(): ApiTransport {
         const rawBody = options.body as
           | PatchSuperAdminTenantRequest
           | UpdateTenantSettingsRequest;
-        const payload = 'tenant_settings' in rawBody ? rawBody.tenant_settings : rawBody;
+        const payload = 'settings' in rawBody ? rawBody.settings : rawBody;
         if (!isValidHexColor(payload.primary_color)) {
           throw normalizeApiError(400, { code: 'INVALID_COLOR', error: 'Invalid hex color.' });
         }
@@ -1386,7 +1499,7 @@ export function createMockTransport(): ApiTransport {
         if (!tenant) throw normalizeApiError(404, { error: 'Target university not found.' });
         if (!tenant.is_active) throw normalizeApiError(409, { code: 'TENANT_INACTIVE' });
         const normalizedEmail = payload.email.trim().toLowerCase();
-        const trimmedName = payload.full_name.trim();
+        const trimmedName = payload.name.trim();
         if (uniAdmins.some((a) => a.email.toLowerCase() === normalizedEmail)) {
           throw normalizeApiError(409, { code: 'EMAIL_EXISTS' });
         }

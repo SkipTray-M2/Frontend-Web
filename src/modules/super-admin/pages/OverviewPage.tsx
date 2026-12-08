@@ -139,7 +139,7 @@ export function OverviewPage() {
                         {event.target_user_name ? ` — ${event.target_user_name}` : ''}
                       </p>
                       <p className="truncate text-xs text-slate-500">
-                        Actor: {event.actor_name ?? event.actor_id}
+                        Actor: {event.actor_name ?? event.actor_id ?? 'Deleted User'}
                       </p>
                     </div>
                   </div>

@@ -32,19 +32,28 @@ export function QuickMenuPage() {
   const [togglingIds, setTogglingIds] = useState<Set<string>>(() => new Set());
   const [specialTarget, setSpecialTarget] = useState<MenuItemDto | null>(null);
 
-  const loadItems = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const list = await listCanteenMenuItems(signal);
-      setItems(list);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setError(getErrorMessage(err, 'Failed to load canteen menu items.'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadItems = useCallback(
+    async (signal?: AbortSignal) => {
+      const canteenId = profile?.canteen_id;
+      if (!canteenId) {
+        setItems([]);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const list = await listCanteenMenuItems(canteenId, signal);
+        setItems(list);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setError(getErrorMessage(err, 'Failed to load canteen menu items.'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [profile?.canteen_id],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -113,7 +122,7 @@ export function QuickMenuPage() {
     setTogglingIds((prev) => new Set(prev).add(item.id));
     try {
       const updated = await updateMenuItemSoldOut(item.id, { is_sold_out: nextSoldOut });
-      setItems((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+      setItems((prev) => prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)));
       pushToast(
         nextSoldOut
           ? `"${item.name}" marked Sold Out.`
@@ -135,26 +144,31 @@ export function QuickMenuPage() {
     {
       key: 'name',
       header: 'Menu Item',
-      render: (row) => (
-        <div className="flex items-center gap-2.5">
-          <span
-            title={row.is_veg ? 'Veg' : 'Non-Veg'}
-            className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border ${
-              row.is_veg ? 'border-emerald-600' : 'border-rose-600'
-            }`}
-          >
+      render: (row) => {
+        const isVeg = row.veg_non_veg
+          ? row.veg_non_veg.toUpperCase() === 'VEG'
+          : Boolean(row.is_veg);
+        return (
+          <div className="flex items-center gap-2.5">
             <span
-              className={`h-2 w-2 rounded-full ${
-                row.is_veg ? 'bg-emerald-600' : 'bg-rose-600'
+              title={isVeg ? 'Veg' : 'Non-Veg'}
+              className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border ${
+                isVeg ? 'border-emerald-600' : 'border-rose-600'
               }`}
-            />
-          </span>
-          <div>
-            <p className="font-medium text-slate-900">{row.name}</p>
-            <p className="text-xs text-slate-500">{row.category}</p>
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isVeg ? 'bg-emerald-600' : 'bg-rose-600'
+                }`}
+              />
+            </span>
+            <div>
+              <p className="font-medium text-slate-900">{row.name}</p>
+              <p className="text-xs text-slate-500">{row.category}</p>
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'price',
@@ -162,7 +176,7 @@ export function QuickMenuPage() {
       align: 'right',
       render: (row) => (
         <span className="font-mono text-sm font-medium text-slate-900 tabular-nums">
-          ₹{row.price.toFixed(0)}
+          ₹{Number(row.price ?? 0).toFixed(0)}
         </span>
       ),
     },
@@ -306,7 +320,9 @@ export function QuickMenuPage() {
         item={specialTarget}
         onClose={() => setSpecialTarget(null)}
         onUpdated={(updated) =>
-          setItems((prev) => prev.map((row) => (row.id === updated.id ? updated : row)))
+          setItems((prev) =>
+            prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row)),
+          )
         }
       />
     </div>

@@ -90,7 +90,7 @@ export function ProvisionUniAdminModal({
     try {
       const res = await provisionUniAdmin(selectedTenant.id, {
         email: email.trim().toLowerCase(),
-        full_name: name.trim(),
+        name: name.trim(),
         ...(password ? { password } : {}),
       });
 

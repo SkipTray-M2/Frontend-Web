@@ -38,7 +38,7 @@ export interface UpdateTenantSettingsRequest {
 }
 
 export interface PatchSuperAdminTenantRequest {
-  tenant_settings: UpdateTenantSettingsRequest;
+  settings: UpdateTenantSettingsRequest;
 }
 
 export interface ToggleTenantStatusRequest {
