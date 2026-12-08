@@ -126,6 +126,15 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
         body,
       );
     }
+    if (rawCode === 'AMBIGUOUS_OTP') {
+      return new AppApiError(
+        409,
+        rawCode,
+        body?.error ??
+          'Multiple ready orders match this OTP. Select the specific order from Ready at Counter or scan its QR code.',
+        body,
+      );
+    }
   }
 
   if (status === 422) {
@@ -137,7 +146,7 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       return new AppApiError(
         422,
         rawCode,
-        `Invalid pickup OTP or QR token.${remaining}`,
+        body?.error ? `${body.error}${remaining}` : `Invalid pickup OTP or QR token.${remaining}`,
         body,
       );
     }

@@ -1179,32 +1179,58 @@ export function createMockTransport(): ApiTransport {
 
         if (path === '/api/v1/orders/verify-pickup' && method === 'POST') {
           const payload = options.body as VerifyPickupRequest;
-          const readyOrder =
-            (payload.order_id
-              ? kitchenOrders.find((o) => o.id === payload.order_id)
-              : kitchenOrders.find((o) => o.status === 'READY')) ?? kitchenOrders[0];
+          const submittedOtp = (payload.otp_code ?? payload.otp ?? '').trim();
+          const readyOrder = payload.order_id
+            ? kitchenOrders.find((o) => o.id === payload.order_id)
+            : kitchenOrders.find((o) => o.status === 'READY');
 
           if (!readyOrder) {
             throw normalizeApiError(404, { error: 'No READY order found to verify.' });
+          }
+          if (readyOrder.status !== 'READY') {
+            throw normalizeApiError(409, {
+              code: 'INVALID_ORDER_STATUS',
+              error: `Order must be READY for pickup verification (current: ${readyOrder.status}).`,
+            });
           }
           if (readyOrder.otp_locked) {
             throw normalizeApiError(423, { code: 'OTP_LOCKED' });
           }
 
-          const validOtp = payload.otp === '123456';
+          const validOtp = submittedOtp === '123456';
           const validQr = Boolean(payload.qr_token && payload.qr_token.startsWith('SKIPTRAY-'));
 
           if (!validOtp && !validQr) {
-            const nextRemaining = Math.max(0, (readyOrder.otp_attempts_remaining ?? 5) - 1);
-            readyOrder.otp_attempts_remaining = nextRemaining;
-            if (nextRemaining === 0) {
-              readyOrder.otp_locked = true;
-              throw normalizeApiError(423, { code: 'OTP_LOCKED' });
+            if (payload.order_id) {
+              const nextRemaining = Math.max(0, (readyOrder.otp_attempts_remaining ?? 5) - 1);
+              readyOrder.otp_attempts_remaining = nextRemaining;
+              if (nextRemaining === 0) {
+                readyOrder.otp_locked = true;
+                throw normalizeApiError(423, { code: 'OTP_LOCKED' });
+              }
+              throw normalizeApiError(422, {
+                code: 'INVALID_OTP',
+                attempts_remaining: nextRemaining,
+              });
             }
             throw normalizeApiError(422, {
               code: 'INVALID_OTP',
-              attempts_remaining: nextRemaining,
+              error: 'No ready order matched this 6-digit OTP.',
             });
+          }
+
+          if (payload.preview_only) {
+            const previewRes: VerifyPickupResponse = {
+              order_id: readyOrder.id,
+              order_number: readyOrder.order_number,
+              status: 'READY',
+              collected_at: null,
+              is_takeaway: readyOrder.is_takeaway,
+              pickup_time: readyOrder.pickup_time,
+              customer_name: readyOrder.customer_name ?? null,
+              items: readyOrder.items,
+            };
+            return previewRes as T;
           }
 
           readyOrder.status = 'COLLECTED';
@@ -1214,6 +1240,8 @@ export function createMockTransport(): ApiTransport {
             status: 'COLLECTED',
             collected_at: new Date().toISOString(),
             is_takeaway: readyOrder.is_takeaway,
+            pickup_time: readyOrder.pickup_time,
+            customer_name: readyOrder.customer_name ?? null,
             items: readyOrder.items,
           };
           return res as T;
