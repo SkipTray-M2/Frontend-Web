@@ -73,7 +73,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setActiveTenantSlug(null);
       } else {
         const rawSlug = me.tenant_slug?.trim().toLowerCase() ?? '';
-        if (rawSlug && isValidSlug(rawSlug)) {
+        const hasValidSlug = Boolean(rawSlug && isValidSlug(rawSlug));
+        if (!me.tenant_id && !hasValidSlug) {
+          setActiveTenantSlug(null);
+          setProfile(null);
+          await authAdapter.signOut();
+          setErrorMessage(
+            'Your account is not associated with a university tenant. Contact your administrator.',
+          );
+          updateStatus('error');
+          return null;
+        }
+        if (hasValidSlug) {
           setActiveTenantSlug(rawSlug);
         }
       }

@@ -222,7 +222,7 @@ export function CounterHandoverPage() {
     setQrInput('');
     setOtpError(null);
     setLockedOrderId(null);
-    setSearchParams({});
+    setSearchParams({ tab: 'handover' });
   };
 
   const effectiveLockedOrderId =
@@ -251,7 +251,7 @@ export function CounterHandoverPage() {
             />
             <button
               type="button"
-              onClick={() => setSearchParams({})}
+              onClick={() => setSearchParams({ tab: 'handover' })}
               className="ml-1 text-slate-400 hover:text-slate-700"
             >
               Clear
@@ -486,7 +486,7 @@ export function CounterHandoverPage() {
                     <button
                       key={order.id}
                       type="button"
-                      onClick={() => setSearchParams({ order_id: order.id })}
+                      onClick={() => setSearchParams({ tab: 'handover', order_id: order.id })}
                       className={`w-full rounded-lg border p-2.5 text-left transition-colors ${
                         active
                           ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]'

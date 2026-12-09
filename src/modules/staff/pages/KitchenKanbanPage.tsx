@@ -273,7 +273,7 @@ export function KitchenKanbanPage() {
                         setRejectError(null);
                       }}
                       onVerifyPickup={(orderId) =>
-                        navigate(`/staff/handover?order_id=${encodeURIComponent(orderId)}`)
+                        navigate(`/staff/kitchen?tab=handover&order_id=${encodeURIComponent(orderId)}`)
                       }
                     />
                   ))

@@ -6,9 +6,12 @@ import type {
   MeProfileDto,
   ProvisionCanteenAdminRequest,
   ProvisionCanteenAdminResponse,
+  ProvisionStaffRequest,
+  ProvisionStaffResponse,
   ProvisionUniAdminRequest,
   ProvisionUniAdminResponse,
   ResetStrikesRequest,
+  StaffAccountDto,
   StrikesQuery,
   UniAdminDto,
   UniAdminListResponse,
@@ -168,5 +171,26 @@ export function resetConsumerStrikes(
   return apiRequest<ConsumerStrikeDto>(`/api/v1/accounts/${userId}/reset-strikes`, {
     method: 'POST',
     body: payload,
+  });
+}
+
+export async function listStaffAccounts(signal?: AbortSignal): Promise<StaffAccountDto[]> {
+  const response = await apiRequest<PaginatedResponse<StaffAccountDto> | StaffAccountDto[]>(
+    '/api/v1/accounts/staff',
+    { signal },
+  );
+  return Array.isArray(response) ? response : response.results;
+}
+
+export function provisionStaff(payload: ProvisionStaffRequest): Promise<ProvisionStaffResponse> {
+  const body: ProvisionStaffRequest = {
+    name: payload.name,
+    email: payload.email,
+    ...(payload.password ? { password: payload.password } : {}),
+    ...(payload.canteen_id ? { canteen_id: payload.canteen_id } : {}),
+  };
+  return apiRequest<ProvisionStaffResponse>('/api/v1/accounts/provision-staff', {
+    method: 'POST',
+    body,
   });
 }

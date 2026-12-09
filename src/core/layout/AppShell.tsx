@@ -3,11 +3,11 @@ import {
   LogOut,
   Menu,
   Palette,
-  QrCode,
   ScrollText,
   ShieldAlert,
   Sparkles,
   Store,
+  UserPlus,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -36,14 +36,19 @@ const UNI_ADMIN_NAV: NavItem[] = [
 ];
 
 const STAFF_NAV: NavItem[] = [
-  { to: '/staff/kitchen', label: 'Live Kitchen Kanban', icon: ChefHat },
-  { to: '/staff/handover', label: 'Counter Handover', icon: QrCode },
+  { to: '/staff/kitchen', label: 'Kitchen & Handover', icon: ChefHat },
   { to: '/staff/menu', label: 'Quick Menu & Specials', icon: Sparkles },
+];
+
+const CANTEEN_ADMIN_NAV: NavItem[] = [
+  { to: '/staff/menu', label: 'Quick Menu & Specials', icon: Sparkles },
+  { to: '/staff/team', label: 'Staff Logins', icon: UserPlus },
 ];
 
 function getNavItems(role: UserRole | undefined): NavItem[] {
   if (role === 'UNI_ADMIN') return UNI_ADMIN_NAV;
-  if (role === 'STAFF' || role === 'CANTEEN_ADMIN') return STAFF_NAV;
+  if (role === 'CANTEEN_ADMIN') return CANTEEN_ADMIN_NAV;
+  if (role === 'STAFF') return STAFF_NAV;
   return [];
 }
 
@@ -132,10 +137,9 @@ export function AppShell({
               end={end}
               onClick={() => setDrawerOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive
+                  ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`
               }
             >

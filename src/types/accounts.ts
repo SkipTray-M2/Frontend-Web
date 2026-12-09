@@ -107,3 +107,32 @@ export interface StrikesQuery {
 export interface ResetStrikesRequest {
   reason: string;
 }
+
+export interface StaffAccountDto {
+  id: string;
+  name: string;
+  email: string;
+  role: 'STAFF';
+  canteen_id: string | null;
+  must_change_password: boolean;
+  created_at: string;
+}
+
+export interface ProvisionStaffRequest {
+  name: string;
+  email: string;
+  password?: string;
+  canteen_id?: string;
+}
+
+export interface ProvisionStaffResponse {
+  id: string;
+  name: string;
+  email: string;
+  role: 'STAFF';
+  tenant_id: string;
+  canteen_id: string | null;
+  must_change_password: true;
+  temporary_password?: string;
+  created_at: string;
+}
