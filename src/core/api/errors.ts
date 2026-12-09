@@ -146,8 +146,8 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       423,
       rawCode || 'OTP_LOCKED',
       body?.error ??
-        body?.detail ??
-        'Pickup verification is locked after maximum failed OTP attempts.',
+      body?.detail ??
+      'Pickup verification is locked after maximum failed OTP attempts.',
       body,
     );
   }
