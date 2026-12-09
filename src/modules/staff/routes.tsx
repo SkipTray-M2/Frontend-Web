@@ -29,7 +29,7 @@ function StaffOnlyKitchenRoute() {
     return <Navigate to="/staff/menu" replace />;
   }
   return (
-    <ProtectedRoute allowedRoles={['STAFF']}>
+    <ProtectedRoute allowedRoles={['STAFF', 'KITCHEN_STAFF']}>
       <KitchenAndHandoverPage />
     </ProtectedRoute>
   );
@@ -49,7 +49,7 @@ function StaffShell() {
 
 export function StaffRoutes() {
   return (
-    <ProtectedRoute allowedRoles={['STAFF', 'CANTEEN_ADMIN']}>
+    <ProtectedRoute allowedRoles={['STAFF', 'KITCHEN_STAFF', 'CANTEEN_ADMIN']}>
       <Routes>
         <Route element={<StaffShell />}>
           <Route index element={<StaffIndexRedirect />} />
@@ -57,7 +57,7 @@ export function StaffRoutes() {
           <Route
             path="handover"
             element={
-              <ProtectedRoute allowedRoles={['STAFF']}>
+              <ProtectedRoute allowedRoles={['STAFF', 'KITCHEN_STAFF']}>
                 <HandoverRedirect />
               </ProtectedRoute>
             }

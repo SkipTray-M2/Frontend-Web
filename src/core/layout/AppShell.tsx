@@ -48,14 +48,14 @@ const CANTEEN_ADMIN_NAV: NavItem[] = [
 function getNavItems(role: UserRole | undefined): NavItem[] {
   if (role === 'UNI_ADMIN') return UNI_ADMIN_NAV;
   if (role === 'CANTEEN_ADMIN') return CANTEEN_ADMIN_NAV;
-  if (role === 'STAFF') return STAFF_NAV;
+  if (role === 'STAFF' || role === 'KITCHEN_STAFF') return STAFF_NAV;
   return [];
 }
 
 function getRoleSubtitle(role: UserRole | undefined): string {
   if (role === 'UNI_ADMIN') return 'University Governance';
   if (role === 'CANTEEN_ADMIN') return 'Canteen Admin · Web Counter';
-  if (role === 'STAFF') return 'Kitchen & Counter';
+  if (role === 'STAFF' || role === 'KITCHEN_STAFF') return 'Kitchen & Counter';
   return 'Campus Portal';
 }
 

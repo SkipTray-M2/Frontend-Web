@@ -13,7 +13,9 @@ import type { MeProfileDto } from '../../types/accounts';
 import { AppApiError, getErrorMessage, setActiveTenantSlug, setUnauthorizedHandler } from '../api';
 import { isSafeInternalRedirect, isValidSlug } from '../utils/validators';
 import { getAuthAdapter } from './authAdapter';
-import { isWebPortalRole } from './roleRoutes';
+import { isRestrictedWebRole, isWebPortalRole } from './roleRoutes';
+
+export type ForbiddenReason = 'restricted_role' | 'unknown_role' | null;
 
 export type AuthStatus =
   | 'loading'
@@ -26,6 +28,7 @@ interface AuthContextValue {
   status: AuthStatus;
   profile: MeProfileDto | null;
   errorMessage: string | null;
+  forbiddenReason: ForbiddenReason;
   signIn: (email: string, password: string) => Promise<MeProfileDto | null>;
   signOut: () => Promise<void>;
   retryVerification: () => Promise<void>;
@@ -40,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [profile, setProfile] = useState<MeProfileDto | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [forbiddenReason, setForbiddenReason] = useState<ForbiddenReason>(null);
 
   const statusRef = useRef<AuthStatus>('loading');
   const isRoleGateSignOutRef = useRef(false);
@@ -64,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!isWebPortalRole(me.role)) {
         isRoleGateSignOutRef.current = true;
         setActiveTenantSlug(null);
+        setForbiddenReason(isRestrictedWebRole(me.role) ? 'restricted_role' : 'unknown_role');
         updateStatus('forbidden');
         setProfile(null);
         await authAdapter.signOut();
@@ -90,12 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setProfile(me);
       setErrorMessage(null);
+      setForbiddenReason(null);
       updateStatus('authenticated');
       return me;
     } catch (err) {
       if (err instanceof AppApiError && err.status === 403) {
         isRoleGateSignOutRef.current = true;
         setActiveTenantSlug(null);
+        setForbiddenReason('unknown_role');
         updateStatus('forbidden');
         setProfile(null);
         await authAdapter.signOut();
@@ -200,6 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authAdapter.signOut();
     setProfile(null);
     setErrorMessage(null);
+    setForbiddenReason(null);
     updateStatus('unauthenticated');
   }, [updateStatus]);
 
@@ -216,6 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isRoleGateSignOutRef.current = false;
     setProfile(null);
     setErrorMessage(null);
+    setForbiddenReason(null);
     updateStatus('unauthenticated');
   }, [updateStatus]);
 
@@ -225,6 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         status,
         profile,
         errorMessage,
+        forbiddenReason,
         signIn,
         signOut,
         retryVerification,

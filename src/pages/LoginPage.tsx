@@ -27,7 +27,7 @@ const DEMO_ACCOUNTS = [
 ] as const;
 
 export function LoginPage() {
-  const { status, profile, errorMessage, signIn, resetForbiddenState } = useAuth();
+  const { status, profile, errorMessage, signIn } = useAuth();
   const { settings, tenantSlug, isCampusBranded } = useTenant();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -41,9 +41,9 @@ export function LoginPage() {
 
   useEffect(() => {
     if (status === 'forbidden') {
-      resetForbiddenState();
+      navigate('/403', { replace: true });
     }
-  }, [status, resetForbiddenState]);
+  }, [status, navigate]);
 
   useEffect(() => {
     if (status === 'authenticated' && profile) {
