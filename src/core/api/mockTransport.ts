@@ -10,6 +10,11 @@ import type {
   UniAdminDto,
 } from '../../types/accounts';
 import type {
+  CanteenStaffDto,
+  ProvisionCanteenStaffRequest,
+  ProvisionCanteenStaffResponse,
+} from '../../types/canteenAdmin';
+import type {
   ProvisioningAuditLogDto,
   SecurityAuditLogDto,
   StrikeAuditLogDto,
@@ -72,6 +77,14 @@ function paginate<T>(items: T[], page = 1, pageSize = 10): PaginatedResponse<T> 
     previous: safePage > 1 ? `?page=${safePage - 1}` : null,
     results,
   };
+}
+
+function removeMatching<T>(items: T[], predicate: (item: T) => boolean): void {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    if (predicate(items[i]!)) {
+      items.splice(i, 1);
+    }
+  }
 }
 
 export function createMockTransport(): ApiTransport {
@@ -397,6 +410,19 @@ export function createMockTransport(): ApiTransport {
   ];
 
   let newStaffMustChangePassword = true;
+
+  const staffAccounts: CanteenStaffDto[] = [
+    {
+      id: '55555555-5555-4555-8555-555555555551',
+      name: 'Karthik S',
+      email: 'staff@rvce.edu',
+      id_number: 'STF-101',
+      role: 'STAFF',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      must_change_password: false,
+    },
+  ];
 
   const canteenAdmins: CanteenAdminDto[] = [
     {
@@ -889,6 +915,13 @@ export function createMockTransport(): ApiTransport {
               canteenAdmins.splice(i, 1);
             }
           }
+          removeMatching(staffAccounts, (staff) => {
+            if (staff.canteen_id === target.id) {
+              cascadeDeletedIds.add(staff.id);
+              return true;
+            }
+            return false;
+          });
           for (const log of provisioningLogs) {
             if (log.canteen_id === target.id) {
               log.canteen_id = null;
@@ -1289,6 +1322,42 @@ export function createMockTransport(): ApiTransport {
           return menuItems.filter((m) => m.canteen_id === canteenId) as T;
         }
 
+        if (path === '/api/v1/accounts/staff' && method === 'GET') {
+          if (me.role !== 'CANTEEN_ADMIN') {
+            throw normalizeApiError(403, { error: 'Only Canteen Admins can manage staff logins.' });
+          }
+          return staffAccounts.filter((s) => s.canteen_id === canteenId) as T;
+        }
+
+        if (path === '/api/v1/accounts/provision-staff' && method === 'POST') {
+          if (me.role !== 'CANTEEN_ADMIN') {
+            throw normalizeApiError(403, { error: 'Only Canteen Admins can create staff logins.' });
+          }
+          const payload = options.body as ProvisionCanteenStaffRequest;
+          const normalizedEmail = payload.email.trim().toLowerCase();
+          if (staffAccounts.some((s) => (s.email ?? '').toLowerCase() === normalizedEmail)) {
+            throw normalizeApiError(409, { code: 'EMAIL_EXISTS' });
+          }
+          const id = crypto.randomUUID();
+          const tenantId = me.tenant_id ?? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+          const newRecord: CanteenStaffDto = {
+            id,
+            name: payload.name.trim(),
+            email: normalizedEmail,
+            id_number: payload.id_number?.trim() || null,
+            role: 'STAFF',
+            tenant_id: tenantId,
+            canteen_id: canteenId,
+            must_change_password: true,
+          };
+          staffAccounts.unshift(newRecord);
+          const res: ProvisionCanteenStaffResponse = {
+            ...newRecord,
+            email: normalizedEmail,
+          };
+          return res as T;
+        }
+
         const specialMatch = /^\/api\/v1\/canteens\/items\/([^/]+)\/special$/.exec(path);
         if (specialMatch && method === 'PATCH') {
           const payload = options.body as UpdateSpecialRequest;
@@ -1488,15 +1557,53 @@ export function createMockTransport(): ApiTransport {
 
       const deleteMatch = /^\/api\/v1\/tenants\/([^/]+)$/.exec(path);
       if (deleteMatch && method === 'DELETE') {
-        const idx = tenants.findIndex((t) => t.id === deleteMatch[1]);
+        const tenantId = deleteMatch[1]!;
+        const idx = tenants.findIndex((t) => t.id === tenantId);
         if (idx === -1) throw normalizeApiError(404, { error: 'Tenant not found.' });
+
         const tenant = tenants[idx]!;
-        if (tenant.active_orders_count > 0) {
+        const tenantCanteens = canteens.filter((c) => c.tenant_id === tenantId);
+        const tenantCanteenIds = new Set(tenantCanteens.map((c) => c.id));
+        const activeKitchenOrdersCount = kitchenOrders.filter(
+          (o) =>
+            tenantCanteenIds.has(o.canteen_id) &&
+            (o.status === 'PLACED' ||
+              o.status === 'ACCEPTED' ||
+              o.status === 'PREPARING' ||
+              o.status === 'READY'),
+        ).length;
+        const canteenActiveOrdersCount = tenantCanteens.reduce(
+          (sum, c) => sum + c.active_orders_count,
+          0,
+        );
+        const activeOrdersCount = Math.max(
+          tenant.active_orders_count,
+          canteenActiveOrdersCount,
+          activeKitchenOrdersCount,
+        );
+
+        if (activeOrdersCount > 0) {
           throw normalizeApiError(409, {
             code: 'ACTIVE_ORDERS_EXIST',
-            active_orders_count: tenant.active_orders_count,
+            error: 'Cannot delete tenant because active orders exist.',
+            active_orders_count: activeOrdersCount,
           });
         }
+
+        removeMatching(uniAdmins, (admin) => admin.tenant_id === tenantId);
+        removeMatching(
+          canteenAdmins,
+          (admin) => admin.tenant_id === tenantId || tenantCanteenIds.has(admin.canteen_id),
+        );
+        removeMatching(
+          staffAccounts,
+          (staff) =>
+            staff.tenant_id === tenantId ||
+            Boolean(staff.canteen_id && tenantCanteenIds.has(staff.canteen_id)),
+        );
+        removeMatching(canteens, (canteen) => canteen.tenant_id === tenantId);
+        removeMatching(kitchenOrders, (order) => tenantCanteenIds.has(order.canteen_id));
+        removeMatching(menuItems, (item) => tenantCanteenIds.has(item.canteen_id));
         tenants.splice(idx, 1);
         return undefined as T;
       }

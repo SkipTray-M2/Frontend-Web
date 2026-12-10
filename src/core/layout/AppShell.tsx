@@ -59,7 +59,7 @@ const CANTEEN_ADMIN_NAV: NavItem[] = [
 
 function getNavItems(role: UserRole | undefined, isStaffArea: boolean): NavItem[] {
   if (role === 'UNI_ADMIN') return UNI_ADMIN_NAV;
-  if (role === 'STAFF') return STAFF_NAV;
+  if (role === 'STAFF' || role === 'KITCHEN_STAFF') return STAFF_NAV;
   if (role === 'CANTEEN_ADMIN') return isStaffArea ? STAFF_NAV : CANTEEN_ADMIN_NAV;
   return [];
 }
@@ -69,7 +69,7 @@ function getRoleSubtitle(role: UserRole | undefined, isStaffArea: boolean): stri
   if (role === 'CANTEEN_ADMIN') {
     return isStaffArea ? 'Canteen Admin · Web Counter' : 'Canteen Admin';
   }
-  if (role === 'STAFF') return 'Kitchen & Counter';
+  if (role === 'STAFF' || role === 'KITCHEN_STAFF') return 'Kitchen & Counter';
   return 'Campus Portal';
 }
 
@@ -153,10 +153,9 @@ export function AppShell({
               end={end}
               onClick={() => setDrawerOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive
+                  ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`
               }
             >
