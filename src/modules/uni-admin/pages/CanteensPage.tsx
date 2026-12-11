@@ -1,17 +1,6 @@
-import {
-  CheckCircle2,
-  Pencil,
-  Plus,
-  Power,
-  RefreshCw,
-  ShoppingBag,
-  Store,
-  Trash2,
-  UserCheck,
-  UserPlus,
-} from 'lucide-react';
+import { CheckCircle2, Plus, RefreshCw, ShoppingBag, Store, Trash2, UserCheck, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { listCanteens, updateCanteen } from '../../../api/canteensApi';
+import { listCanteens } from '../../../api/canteensApi';
 import {
   Button,
   Card,
@@ -20,7 +9,6 @@ import {
   KpiCard,
   SearchInput,
   StatusPill,
-  useToast,
   type TableColumn,
 } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
@@ -28,19 +16,15 @@ import { formatAuditTimestamp } from '../../../core/utils/formatters';
 import type { CanteenDto } from '../../../types/canteens';
 import { AddCanteenModal } from '../components/AddCanteenModal';
 import { DeleteCanteenModal } from '../components/DeleteCanteenModal';
-import { EditCanteenModal } from '../components/EditCanteenModal';
 import { ProvisionCanteenAdminModal } from '../components/ProvisionCanteenAdminModal';
 
 export function CanteensPage() {
-  const { pushToast } = useToast();
   const [canteens, setCanteens] = useState<CanteenDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
 
   const [addOpen, setAddOpen] = useState(false);
-  const [editTarget, setEditTarget] = useState<CanteenDto | null>(null);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [provisionTargetCanteenId, setProvisionTargetCanteenId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CanteenDto | null>(null);
 
@@ -86,22 +70,6 @@ export function CanteensPage() {
     [canteens],
   );
 
-  const handleToggleStatus = async (row: CanteenDto) => {
-    setTogglingId(row.id);
-    try {
-      const updated = await updateCanteen(row.id, { is_active: !row.is_active });
-      setCanteens((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-      pushToast(
-        `${updated.name} is now ${updated.is_active ? 'active' : 'inactive'}.`,
-        'success',
-      );
-    } catch (err) {
-      pushToast(getErrorMessage(err, 'Failed to toggle canteen status.'), 'error');
-    } finally {
-      setTogglingId(null);
-    }
-  };
-
   const columns: TableColumn<CanteenDto>[] = [
     {
       key: 'name',
@@ -117,23 +85,10 @@ export function CanteensPage() {
       key: 'status',
       header: 'Status',
       render: (row) => (
-        <div className="flex items-center gap-2">
-          <StatusPill
-            label={row.is_active ? 'Active' : 'Inactive'}
-            tone={row.is_active ? 'emerald' : 'slate'}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            loading={togglingId === row.id}
-            disabled={togglingId !== null && togglingId !== row.id}
-            onClick={() => void handleToggleStatus(row)}
-            icon={<Power className="h-3.5 w-3.5" aria-hidden="true" />}
-            aria-label={row.is_active ? `Deactivate ${row.name}` : `Activate ${row.name}`}
-          >
-            {row.is_active ? 'Deactivate' : 'Activate'}
-          </Button>
-        </div>
+        <StatusPill
+          label={row.is_active ? 'Active' : 'Inactive'}
+          tone={row.is_active ? 'emerald' : 'slate'}
+        />
       ),
     },
     {
@@ -184,15 +139,6 @@ export function CanteensPage() {
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-1.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setEditTarget(row)}
-            icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
-            aria-label={`Edit ${row.name}`}
-          >
-            Edit
-          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -327,14 +273,6 @@ export function CanteensPage() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         onCreated={(created) => setCanteens((prev) => [created, ...prev])}
-      />
-
-      <EditCanteenModal
-        canteen={editTarget}
-        onClose={() => setEditTarget(null)}
-        onUpdated={(updated) =>
-          setCanteens((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
-        }
       />
 
       <ProvisionCanteenAdminModal

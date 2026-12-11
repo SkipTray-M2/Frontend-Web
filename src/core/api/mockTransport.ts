@@ -23,7 +23,6 @@ import type {
   CanteenDto,
   CreateCanteenRequest,
   MenuItemDto,
-  UpdateCanteenRequest,
   UpdateSoldOutRequest,
   UpdateSpecialRequest,
 } from '../../types/canteens';
@@ -911,43 +910,9 @@ export function createMockTransport(): ApiTransport {
           return created as T;
         }
 
-        const canteenItemMatch = /^\/api\/v1\/canteens\/([^/]+)$/.exec(path);
-        if (canteenItemMatch && method === 'PATCH') {
-          const target = canteens.find(
-            (c) => c.id === canteenItemMatch[1] && c.tenant_id === tenant.id,
-          );
-          if (!target) throw normalizeApiError(404, { error: 'Canteen not found.' });
-          const payload = options.body as UpdateCanteenRequest;
-          if (payload.name !== undefined) {
-            const nextName = payload.name.trim();
-            if (!nextName) throw normalizeApiError(400, { error: 'Canteen name is required.' });
-            target.name = nextName;
-          }
-          if (payload.code !== undefined) {
-            const nextCode = payload.code.trim().toUpperCase();
-            if (!/^[A-Z0-9-]{2,16}$/.test(nextCode)) {
-              throw normalizeApiError(400, { error: 'Invalid canteen code.' });
-            }
-            if (
-              canteens.some(
-                (c) => c.id !== target.id && c.tenant_id === tenant.id && c.code === nextCode,
-              )
-            ) {
-              throw normalizeApiError(409, { code: 'CODE_EXISTS' });
-            }
-            target.code = nextCode;
-          }
-          if (payload.is_active !== undefined) {
-            target.is_active = payload.is_active;
-            tenant.active_canteen_count = canteens.filter(
-              (c) => c.tenant_id === tenant.id && c.is_active,
-            ).length;
-          }
-          return { ...target } as T;
-        }
-
-        if (canteenItemMatch && method === 'DELETE') {
-          const idx = canteens.findIndex((c) => c.id === canteenItemMatch[1]);
+        const deleteCanteenMatch = /^\/api\/v1\/canteens\/([^/]+)$/.exec(path);
+        if (deleteCanteenMatch && method === 'DELETE') {
+          const idx = canteens.findIndex((c) => c.id === deleteCanteenMatch[1]);
           if (idx === -1) throw normalizeApiError(404, { error: 'Canteen not found.' });
           const target = canteens[idx]!;
           if (target.active_orders_count > 0) {
