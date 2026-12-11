@@ -7,6 +7,8 @@ export type PaymentIntentStatus =
   | 'EXPIRED'
   | 'REFUND_REQUIRED';
 
+export type PaymentProvider = 'CASHFREE' | 'ZOHO_PAY' | string;
+
 export interface PaymentIntentDto {
   id: string;
   intent_id: string;
@@ -14,15 +16,21 @@ export interface PaymentIntentDto {
   provider_order_id: string | null;
   canteen_id?: string | null;
   canteen_name: string;
+  user_id?: string;
   amount_paise: number;
-  provider: string;
+  currency?: string;
+  provider: PaymentProvider;
   status: PaymentIntentStatus;
   order_id: string | null;
+  expires_at?: string;
   created_at: string;
 }
 
+export type PaymentIntentRecord = PaymentIntentDto;
+
 export interface ListTenantPaymentIntentsQuery {
   status?: PaymentIntentStatus | 'ALL' | '';
+  canteen_id?: string;
   page?: number;
 }
 

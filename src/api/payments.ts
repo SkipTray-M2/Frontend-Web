@@ -4,7 +4,14 @@ import type {
   ListTenantPaymentIntentsQuery,
   PaymentIntentDto,
   PaymentIntentListResponse,
+  PaymentIntentStatus,
 } from '../types/payments';
+
+export interface PaymentIntentStatusResponse {
+  intent_id: string;
+  status: PaymentIntentStatus;
+  order_id: string | null;
+}
 
 function normalizePaymentIntent(
   raw: Partial<PaymentIntentDto> & { id?: string; intent_id?: string; payment_intent_id?: string },
@@ -17,10 +24,13 @@ function normalizePaymentIntent(
     provider_order_id: raw.provider_order_id ?? null,
     canteen_id: raw.canteen_id ?? null,
     canteen_name: raw.canteen_name ?? '—',
+    user_id: raw.user_id,
     amount_paise: typeof raw.amount_paise === 'number' ? raw.amount_paise : 0,
+    currency: raw.currency,
     provider: raw.provider ?? 'UPI',
     status: raw.status ?? 'INITIATED',
     order_id: raw.order_id ?? null,
+    expires_at: raw.expires_at,
     created_at: raw.created_at ?? '',
   };
 }
@@ -33,6 +43,7 @@ export async function listTenantPaymentIntents(
   const response = await apiRequest<PaymentIntentListResponse>('/api/v1/payments/intents', {
     query: {
       status: statusFilter,
+      canteen_id: query.canteen_id,
       page: query.page,
     },
     signal,
@@ -54,4 +65,8 @@ export async function listTenantPaymentIntents(
     ...response,
     results: response.results.map(normalizePaymentIntent),
   };
+}
+
+export function getPaymentIntentStatus(intentId: string): Promise<PaymentIntentStatusResponse> {
+  return apiRequest<PaymentIntentStatusResponse>(`/api/v1/payments/intents/${intentId}/status`);
 }

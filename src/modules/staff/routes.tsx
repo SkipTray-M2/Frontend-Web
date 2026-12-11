@@ -18,11 +18,12 @@ function StaffShell() {
 
 export function StaffRoutes() {
   return (
-    <ProtectedRoute allowedRoles={['STAFF', 'CANTEEN_ADMIN']}>
+    <ProtectedRoute allowedRoles={['STAFF', 'KITCHEN_STAFF', 'CANTEEN_ADMIN']}>
       <Routes>
         <Route element={<StaffShell />}>
           <Route index element={<Navigate to="kitchen" replace />} />
           <Route path="kitchen" element={<KitchenKanbanPage />} />
+          <Route path="kanban" element={<Navigate to="/staff/kitchen" replace />} />
           <Route path="handover" element={<CounterHandoverPage />} />
           <Route path="menu" element={<QuickMenuPage />} />
         </Route>

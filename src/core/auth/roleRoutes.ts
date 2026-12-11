@@ -1,23 +1,40 @@
 import type { UserRole } from '../../types/enums';
 
-export const WEB_PORTAL_ROLES: readonly UserRole[] = [
+export const ALLOWED_WEB_ROLES: readonly UserRole[] = [
   'SUPER_ADMIN',
   'UNI_ADMIN',
-  'STAFF',
   'CANTEEN_ADMIN',
+  'STAFF',
+  'KITCHEN_STAFF',
+] as const;
+
+export const WEB_PORTAL_ROLES: readonly UserRole[] = ALLOWED_WEB_ROLES;
+
+export const RESTRICTED_WEB_ROLES: readonly UserRole[] = [
+  'STUDENT',
+  'TEACHER',
+  'GUEST',
 ] as const;
 
 export const ROLE_HOME_PATHS: Partial<Record<UserRole, string>> = {
   SUPER_ADMIN: '/super-admin',
   UNI_ADMIN: '/uni-admin',
   STAFF: '/staff',
-  CANTEEN_ADMIN: '/staff',
+  KITCHEN_STAFF: '/staff',
+  CANTEEN_ADMIN: '/canteen-admin',
 };
 
-export function isWebPortalRole(role: UserRole): boolean {
-  return WEB_PORTAL_ROLES.includes(role);
+export function isWebPortalRole(role?: string | null): boolean {
+  if (!role) return false;
+  return ALLOWED_WEB_ROLES.includes(role as UserRole);
 }
 
-export function getHomePathForRole(role: UserRole): string | null {
-  return ROLE_HOME_PATHS[role] ?? null;
+export function isRestrictedWebRole(role?: string | null): boolean {
+  if (!role) return false;
+  return RESTRICTED_WEB_ROLES.includes(role as UserRole);
+}
+
+export function getHomePathForRole(role?: string | null): string | null {
+  if (!role) return null;
+  return ROLE_HOME_PATHS[role as UserRole] ?? null;
 }

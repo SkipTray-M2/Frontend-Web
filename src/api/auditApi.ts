@@ -9,9 +9,14 @@ import type {
 } from '../types/audit';
 import type { PaginatedResponse } from '../types/common';
 
+export interface AuditRequestOptions {
+  omitTenantHeader?: boolean;
+}
+
 export function listProvisioningAudit(
   query: ProvisioningAuditQuery = {},
   signal?: AbortSignal,
+  options?: AuditRequestOptions,
 ): Promise<PaginatedResponse<ProvisioningAuditLogDto>> {
   return apiRequest<PaginatedResponse<ProvisioningAuditLogDto>>('/api/v1/audit/provisioning', {
     query: {
@@ -19,7 +24,7 @@ export function listProvisioningAudit(
       action: query.action,
       page: query.page,
     },
-    omitTenantHeader: true,
+    omitTenantHeader: options?.omitTenantHeader,
     signal,
   });
 }
@@ -27,6 +32,7 @@ export function listProvisioningAudit(
 export function listSecurityAudit(
   query: SecurityAuditQuery = {},
   signal?: AbortSignal,
+  options?: AuditRequestOptions,
 ): Promise<PaginatedResponse<SecurityAuditLogDto>> {
   return apiRequest<PaginatedResponse<SecurityAuditLogDto>>('/api/v1/audit/security', {
     query: {
@@ -35,7 +41,7 @@ export function listSecurityAudit(
       action_type: query.action_type,
       page: query.page,
     },
-    omitTenantHeader: true,
+    omitTenantHeader: options?.omitTenantHeader,
     signal,
   });
 }
@@ -43,6 +49,7 @@ export function listSecurityAudit(
 export function listStrikeAudit(
   query: StrikeAuditQuery = {},
   signal?: AbortSignal,
+  options?: AuditRequestOptions,
 ): Promise<PaginatedResponse<StrikeAuditLogDto>> {
   return apiRequest<PaginatedResponse<StrikeAuditLogDto>>('/api/v1/audit/strikes', {
     query: {
@@ -50,7 +57,7 @@ export function listStrikeAudit(
       action: query.action,
       page: query.page,
     },
-    omitTenantHeader: true,
+    omitTenantHeader: options?.omitTenantHeader,
     signal,
   });
 }

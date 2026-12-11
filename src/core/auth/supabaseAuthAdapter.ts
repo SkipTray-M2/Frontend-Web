@@ -17,7 +17,6 @@ function toAuthSession(session: {
 
 export function createSupabaseAuthAdapter(): AuthAdapter {
   const supabase = getSupabaseClient();
-  let cachedSession: AuthSession | null = null;
   let signOutInFlight: Promise<void> | null = null;
 
   return {
@@ -26,12 +25,7 @@ export function createSupabaseAuthAdapter(): AuthAdapter {
       if (error) {
         throw new Error(error.message);
       }
-      const mapped = toAuthSession(data.session);
-      if (mapped) {
-        cachedSession = mapped;
-        return mapped;
-      }
-      return cachedSession;
+      return toAuthSession(data.session);
     },
 
     async signInWithPassword(email: string, password: string) {
@@ -43,12 +37,10 @@ export function createSupabaseAuthAdapter(): AuthAdapter {
       if (!mapped) {
         throw new Error('Authentication session could not be established.');
       }
-      cachedSession = mapped;
       return mapped;
     },
 
     async signOut() {
-      cachedSession = null;
       if (!signOutInFlight) {
         signOutInFlight = supabase.auth.signOut().then(() => undefined).finally(() => {
           signOutInFlight = null;
@@ -60,11 +52,8 @@ export function createSupabaseAuthAdapter(): AuthAdapter {
     onAuthStateChange(cb: (event: AuthEvent, session: AuthSession | null) => void) {
       const { data } = supabase.auth.onAuthStateChange((event, session) => {
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-          const mapped = toAuthSession(session);
-          cachedSession = mapped;
-          cb(event, mapped);
+          cb(event, toAuthSession(session));
         } else if (event === 'SIGNED_OUT') {
-          cachedSession = null;
           cb(event, null);
         }
       });

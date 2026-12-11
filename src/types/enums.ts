@@ -3,8 +3,10 @@ export type UserRole =
   | 'UNI_ADMIN'
   | 'CANTEEN_ADMIN'
   | 'STAFF'
+  | 'KITCHEN_STAFF'
   | 'STUDENT'
-  | 'TEACHER';
+  | 'TEACHER'
+  | 'GUEST';
 
 export type OrderStatus =
   | 'PLACED'
@@ -24,7 +26,9 @@ export type ProvisioningAuditAction =
   | 'CANTEEN_ADMIN_PROVISIONED'
   | 'STAFF_PROVISIONED'
   | 'STRIKES_RESET'
-  | 'PASSWORD_ROTATED';
+  | 'PASSWORD_ROTATED'
+  | 'CANTEEN_CREATED'
+  | 'CANTEEN_DELETED';
 
 export type SecurityAuditActionType =
   | 'OTP_GENERATED'

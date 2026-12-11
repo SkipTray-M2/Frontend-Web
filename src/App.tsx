@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PortalShellSkeleton } from './components/ui';
 import { getHomePathForRole, useAuth } from './core/auth';
 import { useTenant } from './core/tenant';
+import { CanteenAdminRoutes } from './modules/canteen-admin/routes';
 import { StaffRoutes } from './modules/staff/routes';
 import { SuperAdminRoutes } from './modules/super-admin/routes';
 import { UniAdminRoutes } from './modules/uni-admin/routes';
@@ -64,6 +65,7 @@ export function App() {
       <Route path="/403" element={<ForbiddenPage />} />
       <Route path="/super-admin/*" element={<SuperAdminRoutes />} />
       <Route path="/uni-admin/*" element={<UniAdminRoutes />} />
+      <Route path="/canteen-admin/*" element={<CanteenAdminRoutes />} />
       <Route path="/staff/*" element={<StaffRoutes />} />
 
       {/* Direct PRD path aliases preserving query parameters */}

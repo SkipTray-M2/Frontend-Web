@@ -1,5 +1,7 @@
 import type { ApiErrorEnvelope } from '../../types/common';
 import { getAuthAdapter } from '../auth/authAdapter';
+import { isMockModeEnabled } from '../config/env';
+import { getSupabaseClient } from '../supabase/client';
 import { isTenantInactiveError, normalizeApiError } from './errors';
 import {
   getActiveTenantSlug,
@@ -16,8 +18,6 @@ function isTenantHeaderExemptPath(path: string): boolean {
     normalized.startsWith('/api/v1/platform/') ||
     normalized === '/api/v1/super-admin' ||
     normalized.startsWith('/api/v1/super-admin/') ||
-    normalized === '/api/v1/audit' ||
-    normalized.startsWith('/api/v1/audit/') ||
     normalized === '/api/v1/auth/me'
   );
 }
@@ -62,19 +62,41 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
         }
       }
 
-      let response: Response;
-      try {
-        response = await fetch(buildUrl(baseUrl, path, options.query), {
+      const executeFetch = (accessToken?: string) => {
+        const reqHeaders: Record<string, string> = { ...headers };
+        if (accessToken) {
+          reqHeaders['Authorization'] = `Bearer ${accessToken}`;
+        }
+        return fetch(buildUrl(baseUrl, path, options.query), {
           method,
-          headers,
+          headers: reqHeaders,
           body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
           signal: options.signal,
         });
+      };
+
+      let response: Response;
+      try {
+        response = await executeFetch(session?.access_token);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
           throw err;
         }
         throw normalizeApiError(0);
+      }
+
+      if (response.status === 401 && !isMockModeEnabled()) {
+        try {
+          const supabase = getSupabaseClient();
+          const { data: refreshData, error: refreshError } =
+            await supabase.auth.refreshSession();
+          const refreshedToken = refreshData.session?.access_token;
+          if (!refreshError && refreshedToken) {
+            response = await executeFetch(refreshedToken);
+          }
+        } catch {
+          // Ignore refresh errors and fall through to standard 401 handling
+        }
       }
 
       if (response.status === 204) {

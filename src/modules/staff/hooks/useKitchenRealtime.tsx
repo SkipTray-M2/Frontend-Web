@@ -132,7 +132,9 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
         if (data.canteen_name) {
           setCanteenName(data.canteen_name);
         }
-        setEstimatedWaitMinutes(data.estimated_wait_minutes);
+        const rawWait = data.metrics?.estimated_wait_minutes ?? data.estimated_wait_minutes;
+        const parsedWait = Number(rawWait);
+        setEstimatedWaitMinutes(Number.isFinite(parsedWait) && parsedWait >= 0 ? parsedWait : 0);
 
         if (incomingPlacedIds.length > 0) {
           markOrdersHighlighted(incomingPlacedIds);
@@ -253,6 +255,7 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useKitchenRealtime(): StaffQueueContextValue {
   const ctx = useContext(StaffQueueContext);
   if (!ctx) {

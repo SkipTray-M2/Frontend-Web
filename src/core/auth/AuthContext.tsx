@@ -19,7 +19,9 @@ import {
 } from '../api';
 import { isValidSlug } from '../utils/validators';
 import { getAuthAdapter } from './authAdapter';
-import { isWebPortalRole } from './roleRoutes';
+import { isRestrictedWebRole, isWebPortalRole } from './roleRoutes';
+
+export type ForbiddenReason = 'restricted_role' | 'unknown_role' | null;
 
 export type AuthStatus =
   | 'loading'
@@ -34,6 +36,7 @@ interface AuthContextValue {
   profile: MeProfileDto | null;
   errorMessage: string | null;
   tenantInactiveMessage: string | null;
+  forbiddenReason: ForbiddenReason;
   signIn: (email: string, password: string) => Promise<MeProfileDto | null>;
   signOut: () => Promise<void>;
   retryVerification: () => Promise<void>;
@@ -49,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<MeProfileDto | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [tenantInactiveMessage, setTenantInactiveMessage] = useState<string | null>(null);
+  const [forbiddenReason, setForbiddenReason] = useState<ForbiddenReason>(null);
 
   const statusRef = useRef<AuthStatus>('loading');
   const isRoleGateSignOutRef = useRef(false);
@@ -73,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!isWebPortalRole(me.role)) {
         isRoleGateSignOutRef.current = true;
         setActiveTenantSlug(null);
+        setForbiddenReason(isRestrictedWebRole(me.role) ? 'restricted_role' : 'unknown_role');
         updateStatus('forbidden');
         setProfile(null);
         await authAdapter.signOut();
@@ -82,7 +87,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setActiveTenantSlug(null);
       } else {
         const rawSlug = me.tenant_slug?.trim().toLowerCase() ?? '';
-        if (rawSlug && isValidSlug(rawSlug)) {
+        const hasValidSlug = Boolean(rawSlug && isValidSlug(rawSlug));
+        if (!me.tenant_id && !hasValidSlug) {
+          setActiveTenantSlug(null);
+          setProfile(null);
+          await authAdapter.signOut();
+          setErrorMessage(
+            'Your account is not associated with a university tenant. Contact your administrator.',
+          );
+          updateStatus('error');
+          return null;
+        }
+        if (hasValidSlug) {
           setActiveTenantSlug(rawSlug);
         }
       }
@@ -98,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(me);
       setErrorMessage(null);
       setTenantInactiveMessage(null);
+      setForbiddenReason(null);
       updateStatus('authenticated');
       return me;
     } catch (err) {
@@ -111,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (err instanceof AppApiError && err.status === 403) {
         isRoleGateSignOutRef.current = true;
         setActiveTenantSlug(null);
+        setForbiddenReason('unknown_role');
         updateStatus('forbidden');
         setProfile(null);
         await authAdapter.signOut();
@@ -216,6 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
     setErrorMessage(null);
     setTenantInactiveMessage(null);
+    setForbiddenReason(null);
     updateStatus('unauthenticated');
   }, [updateStatus]);
 
@@ -233,6 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
     setErrorMessage(null);
     setTenantInactiveMessage(null);
+    setForbiddenReason(null);
     updateStatus('unauthenticated');
   }, [updateStatus]);
 
@@ -243,6 +263,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         errorMessage,
         tenantInactiveMessage,
+        forbiddenReason,
         signIn,
         signOut,
         retryVerification,
@@ -255,6 +276,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {

@@ -19,6 +19,7 @@ import {
   Card,
   CardBody,
   ErrorBanner,
+  Modal,
   SkeletonHandoverReadyList,
   StatusPill,
   useToast,
@@ -30,6 +31,12 @@ import { ManualOverrideModal } from '../components/ManualOverrideModal';
 import { useKitchenRealtime } from '../hooks/useKitchenRealtime';
 
 const KEYPAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Back'] as const;
+
+interface PendingHandoverConfirmation {
+  details: VerifyPickupResponse;
+  otp_code?: string;
+  qr_token?: string;
+}
 
 export function CounterHandoverPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -58,6 +65,10 @@ export function CounterHandoverPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [verifiedResult, setVerifiedResult] = useState<VerifyPickupResponse | null>(null);
+  const [pendingConfirmation, setPendingConfirmation] =
+    useState<PendingHandoverConfirmation | null>(null);
+  const [confirmingCollection, setConfirmingCollection] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [otpError, setOtpError] = useState<{
     message: string;
     attemptsRemaining?: number;
@@ -101,22 +112,22 @@ export function CounterHandoverPage() {
   }, [selectedOrder]);
 
   const submitVerification = useCallback(
-    async (payload: { otp?: string; qr_token?: string }) => {
+    async (payload: { otp_code?: string; qr_token?: string }) => {
       setSubmitting(true);
       setOtpError(null);
+      setConfirmError(null);
       setVerifiedResult(null);
 
       try {
         const res = await verifyPickup({
-          order_id: selectedOrderId || undefined,
+          ...(selectedOrderId ? { order_id: selectedOrderId } : {}),
+          ...payload,
+          preview_only: true,
+        });
+        setPendingConfirmation({
+          details: res,
           ...payload,
         });
-        setVerifiedResult(res);
-        setOtp('');
-        setQrInput('');
-        setLockedOrderId(null);
-        removeOrderFromQueue(res.order_id);
-        pushToast(`Order #${res.order_number} Collected!`, 'success');
       } catch (err) {
         if (err instanceof AppApiError) {
           if (err.status === 422 && err.code === 'INVALID_OTP') {
@@ -127,7 +138,7 @@ export function CounterHandoverPage() {
             return;
           }
           if (err.status === 423 || err.code === 'OTP_LOCKED') {
-            setLockedOrderId(selectedOrderId || readyOrders[0]?.id || 'locked');
+            setLockedOrderId(selectedOrderId || 'locked');
             setOtpError({
               message: err.message,
               attemptsRemaining: 0,
@@ -142,8 +153,37 @@ export function CounterHandoverPage() {
         setSubmitting(false);
       }
     },
-    [selectedOrderId, readyOrders, removeOrderFromQueue, pushToast],
+    [selectedOrderId],
   );
+
+  const handleConfirmCollection = async () => {
+    if (!pendingConfirmation) return;
+    setConfirmingCollection(true);
+    setConfirmError(null);
+
+    try {
+      const collected = await verifyPickup({
+        order_id: pendingConfirmation.details.order_id,
+        ...(pendingConfirmation.otp_code ? { otp_code: pendingConfirmation.otp_code } : {}),
+        ...(pendingConfirmation.qr_token ? { qr_token: pendingConfirmation.qr_token } : {}),
+        preview_only: false,
+      });
+      setVerifiedResult(collected);
+      setPendingConfirmation(null);
+      setOtp('');
+      setQrInput('');
+      setLockedOrderId(null);
+      if (selectedOrderId) {
+        setSearchParams({});
+      }
+      removeOrderFromQueue(collected.order_id);
+      pushToast(`Order #${collected.order_number} Collected!`, 'success');
+    } catch (err) {
+      setConfirmError(getErrorMessage(err, 'Failed to confirm order collection.'));
+    } finally {
+      setConfirmingCollection(false);
+    }
+  };
 
   const startCameraScanner = async () => {
     setCameraError(null);
@@ -184,7 +224,7 @@ export function CounterHandoverPage() {
       setOtpError({ message: 'Enter a valid 6-digit pickup OTP.' });
       return;
     }
-    void submitVerification({ otp: cleaned });
+    void submitVerification({ otp_code: cleaned });
   };
 
   const handleQrSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -226,6 +266,8 @@ export function CounterHandoverPage() {
 
   const handleResetToNext = () => {
     setVerifiedResult(null);
+    setPendingConfirmation(null);
+    setConfirmError(null);
     setOtp('');
     setQrInput('');
     setOtpError(null);
@@ -244,7 +286,8 @@ export function CounterHandoverPage() {
             Counter Handover &amp; Pickup Verification
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Scan consumer QR pass via webcam or USB scanner, or enter the 6-digit pickup OTP.
+            Enter the 6-digit OTP or scan the QR pass to review the matched order and confirm
+            collection.
           </p>
         </div>
 
@@ -304,7 +347,7 @@ export function CounterHandoverPage() {
                   Handover verified ({verifiedResult.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}).
                   {verifiedResult.items.length > 0 &&
                     ` Items: ${verifiedResult.items
-                      .map((i) => `${i.quantity}× ${i.name}`)
+                      .map((i) => `${i.quantity}× ${i.item_name ?? i.name ?? 'Menu Item'}`)
                       .join(', ')}`}
                 </p>
               </div>
@@ -572,6 +615,101 @@ export function CounterHandoverPage() {
           }}
         />
       )}
+
+      <Modal
+        open={Boolean(pendingConfirmation)}
+        onClose={() => {
+          if (!confirmingCollection) {
+            setPendingConfirmation(null);
+            setConfirmError(null);
+          }
+        }}
+        disableClose={confirmingCollection}
+        title={
+          pendingConfirmation
+            ? `Confirm Order #${pendingConfirmation.details.order_number} Collection`
+            : 'Confirm Order Collection'
+        }
+        description="Check the tray contents against the items below before marking this order as collected."
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={confirmingCollection}
+              onClick={() => {
+                setPendingConfirmation(null);
+                setConfirmError(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              loading={confirmingCollection}
+              onClick={() => void handleConfirmCollection()}
+              icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+            >
+              Confirm &amp; Mark Collected
+            </Button>
+          </>
+        }
+      >
+        {pendingConfirmation && (
+          <div className="space-y-4">
+            {confirmError && <ErrorBanner title="Handover Failed" message={confirmError} />}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
+              <div>
+                <p className="font-semibold text-slate-900">
+                  Order #{pendingConfirmation.details.order_number}
+                </p>
+                {(pendingConfirmation.details.customer_name ||
+                  pendingConfirmation.details.pickup_time) && (
+                  <p className="text-xs text-slate-500">
+                    {[
+                      pendingConfirmation.details.customer_name,
+                      pendingConfirmation.details.pickup_time,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+              </div>
+              <StatusPill
+                label={pendingConfirmation.details.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
+                tone={pendingConfirmation.details.is_takeaway ? 'amber' : 'slate'}
+              />
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Items in Order
+              </p>
+              {pendingConfirmation.details.items.length === 0 ? (
+                <p className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-500">
+                  No line items recorded.
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+                  {pendingConfirmation.details.items.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm"
+                    >
+                      <span className="font-medium text-slate-900">
+                        {item.item_name ?? item.name ?? 'Menu Item'}
+                      </span>
+                      <span className="font-mono text-xs font-bold text-slate-700 tabular-nums">
+                        ×{item.quantity}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

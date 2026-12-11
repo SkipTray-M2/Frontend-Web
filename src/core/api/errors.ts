@@ -66,11 +66,11 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
   }
 
   if (status === 403) {
-    if (rawCode === 'PASSWORD_ROTATION_REQUIRED') {
+    if (rawCode === 'PASSWORD_SETUP_REQUIRED' || rawCode === 'PASSWORD_ROTATION_REQUIRED') {
       return new AppApiError(
         403,
         rawCode,
-        'Your account requires a password update before accessing portal controls.',
+        'Your account requires a password setup before accessing portal controls.',
         body,
       );
     }
@@ -80,16 +80,14 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
         rawCode,
         body?.error ??
           body?.detail ??
-          'This university tenant account is currently inactive or suspended.',
+          'This university account is currently suspended. Contact your SkipTray administrator.',
         body,
       );
     }
     return new AppApiError(
       403,
       rawCode || 'FORBIDDEN',
-      body?.error ??
-        body?.detail ??
-        'Access denied. You do not have permission to access this resource.',
+      body?.error ?? body?.detail ?? 'You do not have permission to perform this action.',
       body,
     );
   }
@@ -137,6 +135,23 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
         body,
       );
     }
+    if (rawCode === 'MENU_ITEM_IN_USE') {
+      return new AppApiError(
+        409,
+        rawCode,
+        body?.error ?? 'Cannot delete this menu item because existing orders reference it. Mark it sold out instead.',
+        body,
+      );
+    }
+    if (rawCode === 'AMBIGUOUS_OTP') {
+      return new AppApiError(
+        409,
+        rawCode,
+        body?.error ??
+          'Multiple ready orders match this OTP. Select the specific order from Ready at Counter or scan its QR code.',
+        body,
+      );
+    }
   }
 
   if (status === 422) {
@@ -148,7 +163,7 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       return new AppApiError(
         422,
         rawCode,
-        `Invalid pickup OTP or QR token.${remaining}`,
+        body?.error ? `${body.error}${remaining}` : `Invalid pickup OTP or QR token.${remaining}`,
         body,
       );
     }
@@ -165,14 +180,14 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       423,
       rawCode || 'OTP_LOCKED',
       body?.error ??
-        body?.detail ??
-        'Pickup verification is locked after maximum failed OTP attempts.',
+      body?.detail ??
+      'Pickup verification is locked after maximum failed OTP attempts.',
       body,
     );
   }
 
   if (status === 400) {
-    const firstFieldError = extractFirstFieldError(body?.errors);
+    const firstFieldError = extractFirstFieldError(body?.errors ?? body?.details);
     return new AppApiError(
       400,
       rawCode || 'VALIDATION_ERROR',

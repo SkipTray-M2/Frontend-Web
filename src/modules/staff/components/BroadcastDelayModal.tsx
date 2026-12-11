@@ -66,7 +66,9 @@ export function BroadcastDelayModal({ open, orders, onClose }: BroadcastDelayMod
         delay_minutes: delayMinutes,
         reason: reason.trim(),
       });
-      pushToast(`Notified ${res.notified_count} consumer(s) (+${res.delay_minutes}m).`, 'success');
+      const notifiedCount =
+        res.notifications_attempted ?? res.affected_orders_count ?? res.notified_count ?? 0;
+      pushToast(`Notified ${notifiedCount} consumer(s) (+${res.delay_minutes}m).`, 'success');
       onClose();
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to broadcast prep delay.'));
