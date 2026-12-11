@@ -1,13 +1,20 @@
-import { CheckCircle2, Download, FileSpreadsheet, Upload, XCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  SkipForward,
+  Upload,
+  XCircle,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   bulkUploadCampusUsers,
   downloadUsersCsvTemplate,
   triggerCsvTextDownload,
+  type StudentBulkProvisionResponse,
 } from '../../../api/uniAdminUsersApi';
 import { Button, ErrorBanner, Modal, useToast } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
-import type { BulkCsvUploadResponse } from '../../../types/accounts';
 
 interface BulkUploadUsersModalProps {
   open: boolean;
@@ -23,7 +30,7 @@ export function BulkUploadUsersModal({ open, onClose, onUploaded }: BulkUploadUs
   const [submitting, setSubmitting] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<BulkCsvUploadResponse | null>(null);
+  const [result, setResult] = useState<StudentBulkProvisionResponse | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -46,10 +53,10 @@ export function BulkUploadUsersModal({ open, onClose, onUploaded }: BulkUploadUs
     setError(null);
     try {
       const csvText = await downloadUsersCsvTemplate();
-      triggerCsvTextDownload('users_onboarding_template.csv', csvText);
-      pushToast('Downloaded CSV onboarding template.', 'success');
+      triggerCsvTextDownload('student_provisioning_template.csv', csvText);
+      pushToast('Downloaded student provisioning CSV template.', 'success');
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to download CSV template.'));
+      setError(getErrorMessage(err, 'Failed to download student CSV template.'));
     } finally {
       setDownloadingTemplate(false);
     }
@@ -71,20 +78,23 @@ export function BulkUploadUsersModal({ open, onClose, onUploaded }: BulkUploadUs
       if (res.created_count > 0) {
         onUploaded();
       }
-      if (res.failed_count === 0) {
-        pushToast(`Successfully onboarded ${res.created_count} user(s).`, 'success');
+      const skippedCount = res.skipped_count ?? 0;
+      if (res.failed_count === 0 && skippedCount === 0) {
+        pushToast(`Successfully provisioned ${res.created_count} student(s).`, 'success');
       } else {
         pushToast(
-          `Processed CSV: ${res.created_count} created, ${res.failed_count} failed.`,
+          `Processed student CSV: ${res.created_count} created, ${skippedCount} skipped, ${res.failed_count} failed.`,
           'info',
         );
       }
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to upload CSV file.'));
+      setError(getErrorMessage(err, 'Failed to import student CSV file.'));
     } finally {
       setSubmitting(false);
     }
   };
+
+  const skippedCount = result?.skipped_count ?? 0;
 
   return (
     <Modal
@@ -92,8 +102,8 @@ export function BulkUploadUsersModal({ open, onClose, onUploaded }: BulkUploadUs
       onClose={onClose}
       disableClose={submitting}
       maxWidthClass="max-w-2xl"
-      title="Bulk Upload Campus Users (CSV)"
-      description="Upload a CSV with columns: email, full_name, role, canteen_id."
+      title="Bulk Student Provisioning (CSV)"
+      description="Upload a CSV with columns: name, email, roll_number, department, phone_number."
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={submitting}>
@@ -107,18 +117,20 @@ export function BulkUploadUsersModal({ open, onClose, onUploaded }: BulkUploadUs
             disabled={!selectedFile}
             icon={<Upload className="h-4 w-4" aria-hidden="true" />}
           >
-            Upload CSV
+            Import Students CSV
           </Button>
         </>
       }
     >
       <form id="bulk-upload-users-form" onSubmit={handleSubmit} className="space-y-4">
-        {error && <ErrorBanner title="CSV Upload Failed" message={error} />}
+        {error && <ErrorBanner title="CSV Import Failed" message={error} />}
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
           <span>
-            Required columns:{' '}
-            <code className="font-mono text-slate-800">email,full_name,role,canteen_id</code>
+            Template headers:{' '}
+            <code className="font-mono text-slate-800">
+              name,email,roll_number,department,phone_number
+            </code>
           </span>
           <Button
             type="button"
@@ -135,12 +147,12 @@ export function BulkUploadUsersModal({ open, onClose, onUploaded }: BulkUploadUs
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center">
           <FileSpreadsheet className="mx-auto h-8 w-8 text-slate-400" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium text-slate-900">
-            {selectedFile ? selectedFile.name : 'Choose a CSV file to import'}
+            {selectedFile ? selectedFile.name : 'Choose a student provisioning CSV file'}
           </p>
           <p className="mt-0.5 text-xs text-slate-500">
             {selectedFile
-              ? `${(selectedFile.size / 1024).toFixed(1)} KB · Ready to upload`
-              : 'Allowed roles: STUDENT, TEACHER, GUEST, STAFF, CANTEEN_ADMIN'}
+              ? `${(selectedFile.size / 1024).toFixed(1)} KB · Ready to import`
+              : 'Expected columns: name, email, roll_number, department, phone_number'}
           </p>
           <input
             ref={fileInputRef}
@@ -164,7 +176,7 @@ export function BulkUploadUsersModal({ open, onClose, onUploaded }: BulkUploadUs
 
         {result && (
           <div className="space-y-3 border-t border-slate-200 pt-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
                 <div>
@@ -173,6 +185,18 @@ export function BulkUploadUsersModal({ open, onClose, onUploaded }: BulkUploadUs
                   </p>
                   <p className="font-mono text-lg font-bold tabular-nums text-emerald-900">
                     {result.created_count}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5">
+                <SkipForward className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-amber-700">
+                    Skipped
+                  </p>
+                  <p className="font-mono text-lg font-bold tabular-nums text-amber-900">
+                    {skippedCount}
                   </p>
                 </div>
               </div>
@@ -212,7 +236,7 @@ export function BulkUploadUsersModal({ open, onClose, onUploaded }: BulkUploadUs
             {result.errors.length > 0 && (
               <div className="overflow-hidden rounded-lg border border-rose-200">
                 <div className="border-b border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-900">
-                  Rejected Rows ({result.errors.length})
+                  Row-Level Import Errors ({result.errors.length})
                 </div>
                 <div className="max-h-56 overflow-y-auto bg-white">
                   <table className="w-full text-left text-xs">

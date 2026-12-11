@@ -8,6 +8,10 @@ import type {
 } from '../types/accounts';
 import type { PaginatedResponse } from '../types/common';
 
+export interface StudentBulkProvisionResponse extends BulkCsvUploadResponse {
+  skipped_count?: number;
+}
+
 function normalizeCampusUser(raw: CampusUserDto): CampusUserDto {
   const fullName = raw.full_name || raw.name || '';
   return {
@@ -65,7 +69,7 @@ export async function createCampusUser(
 }
 
 export async function downloadUsersCsvTemplate(): Promise<string> {
-  return apiRequest<string>('/api/v1/uni-admin/users/template', {
+  return apiRequest<string>('/api/v1/uni-admin/students/provisioning/template/', {
     method: 'GET',
     responseType: 'text',
   });
@@ -83,11 +87,14 @@ export function triggerCsvTextDownload(filename: string, csvText: string): void 
   URL.revokeObjectURL(url);
 }
 
-export function bulkUploadCampusUsers(file: File): Promise<BulkCsvUploadResponse> {
+export function bulkUploadCampusUsers(file: File): Promise<StudentBulkProvisionResponse> {
   const formData = new FormData();
   formData.append('file', file);
-  return apiRequest<BulkCsvUploadResponse>('/api/v1/uni-admin/users/bulk', {
-    method: 'POST',
-    body: formData,
-  });
+  return apiRequest<StudentBulkProvisionResponse>(
+    '/api/v1/uni-admin/students/provisioning/import/',
+    {
+      method: 'POST',
+      body: formData,
+    },
+  );
 }
