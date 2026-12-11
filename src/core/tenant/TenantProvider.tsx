@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useLocation } from 'react-router-dom';
-import { getCurrentTenantSettings } from '../../api/tenantsApi';
+import type { MeProfileDto } from '../../types/accounts';
 import type { TenantSettingsDto } from '../../types/tenants';
 import { setActiveTenantSlug } from '../api';
 import { useAuth } from '../auth';
@@ -78,23 +78,25 @@ function applyCssThemeVariables(
   root.setProperty('--color-secondary', safeSecondary);
 }
 
-function extractSubdomainSlug(hostname: string): string | null {
-  const host = hostname.toLowerCase();
-  if (!host || host === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-    return null;
-  }
-  const parts = host.split('.');
-  // Supports <slug>.skiptray.com or <slug>.localhost
-  if (parts.length >= 3 || (parts.length === 2 && parts[1] === 'localhost')) {
-    const candidate = parts[0] ?? '';
-    if (candidate === 'admin' || candidate === 'www' || candidate === 'api') {
-      return null;
-    }
-    if (isValidSlug(candidate)) {
-      return candidate;
-    }
-  }
-  return null;
+function hydrateSettingsFromProfile(profile: MeProfileDto): TenantSettingsDto {
+  const source = profile.tenant_settings ?? profile.branding ?? profile;
+  const displayName = source.display_name?.trim() || DEFAULT_SETTINGS.display_name;
+  const primaryColor =
+    source.primary_color && isValidHexColor(source.primary_color)
+      ? source.primary_color.toUpperCase()
+      : DEFAULT_SETTINGS.primary_color;
+  const secondaryColor =
+    source.secondary_color && isValidHexColor(source.secondary_color)
+      ? source.secondary_color.toUpperCase()
+      : DEFAULT_SETTINGS.secondary_color;
+
+  return {
+    display_name: displayName,
+    logo_url: source.logo_url ?? DEFAULT_SETTINGS.logo_url,
+    primary_color: primaryColor,
+    secondary_color: secondaryColor,
+    timezone: source.timezone?.trim() || DEFAULT_SETTINGS.timezone,
+  };
 }
 
 interface TenantContextValue {
@@ -110,10 +112,9 @@ const TenantContext = createContext<TenantContextValue | null>(null);
 
 export function TenantProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const { status, profile } = useAuth();
+  const { status, profile, refreshProfile } = useAuth();
 
-  const subdomainSlug = useMemo(() => extractSubdomainSlug(window.location.hostname), []);
-  const [tenantSlug, setTenantSlug] = useState<string | null>(() => subdomainSlug);
+  const [tenantSlug, setTenantSlug] = useState<string | null>(null);
   const [settings, setSettings] = useState<TenantSettingsDto>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(false);
 
@@ -133,78 +134,40 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   }, [profile?.tenant_slug]);
 
   useEffect(() => {
-    if (isSuperAdminScope) {
+    if (isSuperAdminScope || !isCampusRole || !profile) {
       setTenantSlug(null);
       setActiveTenantSlug(null);
+      setSettings(DEFAULT_SETTINGS);
       applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
       return;
     }
 
-    if (isCampusRole) {
-      if (profileTenantSlug) {
-        setTenantSlug(profileTenantSlug);
-        setActiveTenantSlug(profileTenantSlug);
-      }
-      return;
-    }
-
-    setTenantSlug(subdomainSlug);
-    setActiveTenantSlug(subdomainSlug);
-  }, [isSuperAdminScope, isCampusRole, profileTenantSlug, subdomainSlug]);
+    const hydrated = hydrateSettingsFromProfile(profile);
+    setSettings(hydrated);
+    applyCssThemeVariables(hydrated.primary_color, hydrated.secondary_color);
+    setTenantSlug(profileTenantSlug);
+    setActiveTenantSlug(profileTenantSlug);
+  }, [isSuperAdminScope, isCampusRole, profile, profileTenantSlug]);
 
   const refreshTenantSettings = useCallback(async () => {
-    if (isSuperAdminScope) {
+    if (isSuperAdminScope || !isCampusRole) {
       setSettings(DEFAULT_SETTINGS);
       applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
       return;
-    }
-
-    if (status === 'loading') {
-      return;
-    }
-
-    const slugForRequest = isCampusRole ? profileTenantSlug : subdomainSlug;
-
-    if (!isCampusRole && !slugForRequest) {
-      setSettings(DEFAULT_SETTINGS);
-      applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
-      return;
-    }
-
-    if (isCampusRole && profileTenantSlug) {
-      setActiveTenantSlug(profileTenantSlug);
     }
 
     setLoading(true);
     try {
-      const result = await getCurrentTenantSettings(slugForRequest, {
-        skipUnauthorizedRedirect: !isCampusRole,
-      });
-      setSettings(result);
-      applyCssThemeVariables(result.primary_color, result.secondary_color);
-      const resolvedSlug =
-        profileTenantSlug ??
-        (result.slug && isValidSlug(result.slug.trim().toLowerCase())
-          ? result.slug.trim().toLowerCase()
-          : null);
-      if (isCampusRole && resolvedSlug) {
-        setTenantSlug(resolvedSlug);
-        setActiveTenantSlug(resolvedSlug);
-      }
-    } catch {
-      // Keep default branding if unauthenticated or endpoint unavailable pre-login
-      if (!isCampusRole) {
-        setSettings(DEFAULT_SETTINGS);
-        applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
+      const latestProfile = await refreshProfile();
+      if (latestProfile) {
+        const hydrated = hydrateSettingsFromProfile(latestProfile);
+        setSettings(hydrated);
+        applyCssThemeVariables(hydrated.primary_color, hydrated.secondary_color);
       }
     } finally {
       setLoading(false);
     }
-  }, [isSuperAdminScope, isCampusRole, profileTenantSlug, status, subdomainSlug]);
-
-  useEffect(() => {
-    void refreshTenantSettings();
-  }, [refreshTenantSettings]);
+  }, [isSuperAdminScope, isCampusRole, refreshProfile]);
 
   const applySettings = useCallback(
     (next: TenantSettingsDto, slugOverride?: string | null) => {

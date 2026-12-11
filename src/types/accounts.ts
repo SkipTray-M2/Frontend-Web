@@ -1,5 +1,6 @@
 import type { PaginatedResponse } from './common';
 import type { UserRole } from './enums';
+import type { TenantSettingsDto } from './tenants';
 
 export interface MeProfileDto {
   id: string;
@@ -12,6 +13,13 @@ export interface MeProfileDto {
   canteen_id: string | null;
   must_change_password: boolean;
   avatar_url: string | null;
+  tenant_settings?: Partial<TenantSettingsDto> | null;
+  branding?: Partial<TenantSettingsDto> | null;
+  display_name?: string | null;
+  logo_url?: string | null;
+  primary_color?: string | null;
+  secondary_color?: string | null;
+  timezone?: string | null;
 }
 
 export interface UpdateMeRequest {

@@ -4,24 +4,10 @@ import { isMockModeEnabled } from '../config/env';
 import { getSupabaseClient } from '../supabase/client';
 import { normalizeApiError } from './errors';
 import {
-  getActiveTenantSlug,
   notifyUnauthorized,
   type ApiTransport,
   type RequestOptions,
 } from './transport';
-
-function isTenantHeaderExemptPath(path: string): boolean {
-  const normalized = path.startsWith('/') ? path : `/${path}`;
-  return (
-    normalized === '/api/v1/platform' ||
-    normalized.startsWith('/api/v1/platform/') ||
-    normalized === '/api/v1/super-admin' ||
-    normalized.startsWith('/api/v1/super-admin/') ||
-    normalized === '/api/v1/auth/me' ||
-    normalized === '/api/v1/auth/refresh' ||
-    normalized === '/api/v1/auth/refresh/'
-  );
-}
 
 function buildUrl(
   baseUrl: string,
@@ -55,12 +41,6 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
       }
       if (session?.access_token) {
         headers['Authorization'] = `Bearer ${session.access_token}`;
-      }
-      if (!options.omitTenantHeader && !isTenantHeaderExemptPath(path)) {
-        const tenantSlug = options.tenantSlug ?? getActiveTenantSlug();
-        if (tenantSlug) {
-          headers['X-Tenant-Slug'] = tenantSlug;
-        }
       }
 
       const executeFetch = (accessToken?: string) => {

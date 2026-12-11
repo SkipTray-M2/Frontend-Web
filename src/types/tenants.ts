@@ -21,7 +21,7 @@ export interface TenantDto {
 
 export interface CreateTenantRequest {
   name: string;
-  slug: string;
+  slug?: string;
   display_name: string;
   logo_url?: string | null;
   primary_color: string;

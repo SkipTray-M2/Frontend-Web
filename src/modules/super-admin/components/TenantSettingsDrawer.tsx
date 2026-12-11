@@ -4,7 +4,6 @@ import { updateTenantSettings } from '../../../api/tenantsApi';
 import { ColorSwatchPreview } from '../../../components/graphics';
 import { Button, Drawer, ErrorBanner, useToast } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
-import { formatTenantDomain } from '../../../core/utils/formatters';
 import {
   COMMON_IANA_TIMEZONES,
   isSafeHttpUrl,
@@ -119,7 +118,7 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
     <Drawer
       open={Boolean(tenant)}
       title="White-Label Settings Override"
-      description={`${tenant.name} (${formatTenantDomain(tenant.slug)})`}
+      description={tenant.name}
       onClose={onClose}
       disableClose={isBusy}
       footer={
@@ -139,7 +138,6 @@ export function TenantSettingsDrawer({ tenant, onClose, onSaved }: TenantSetting
         <ColorSwatchPreview
           key={logoUrl.trim() || 'no-logo'}
           displayName={displayName}
-          slug={tenant.slug}
           primaryColor={primaryColor}
           logoUrl={logoUrl.trim() || null}
         />

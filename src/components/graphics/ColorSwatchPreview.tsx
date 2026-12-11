@@ -4,7 +4,7 @@ import { isSafeHttpUrl, isValidHexColor } from '../../core/utils/validators';
 
 interface ColorSwatchPreviewProps {
   displayName: string;
-  slug: string;
+  slug?: string;
   primaryColor: string;
   logoUrl?: string | null;
 }
@@ -39,7 +39,7 @@ export function ColorSwatchPreview({
         {showImage ? (
           <img
             src={logoUrl!}
-            alt={`${displayName || slug} logo`}
+            alt={`${displayName || slug || 'University'} logo`}
             onError={() => setImgFailed(true)}
             className="h-8 w-8 rounded bg-white object-contain p-0.5"
           />
@@ -51,7 +51,7 @@ export function ColorSwatchPreview({
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold">{displayName || 'University Name'}</div>
           <div className="truncate font-mono text-[11px] text-white/85">
-            {formatTenantDomain(slug || 'campus')}
+            {slug ? formatTenantDomain(slug) : 'Campus Portal Preview'}
           </div>
         </div>
       </div>

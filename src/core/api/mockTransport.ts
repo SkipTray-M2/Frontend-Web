@@ -54,6 +54,7 @@ import {
   isValidPhoneNumber,
   isValidSlug,
   normalizePhoneNumber,
+  normalizeSlugDraft,
 } from '../utils/validators';
 import { normalizeApiError } from './errors';
 import {
@@ -768,9 +769,11 @@ export function createMockTransport(): ApiTransport {
       }
 
       if (path === '/api/v1/accounts/me' && method === 'GET') {
+        const meTenant = me.tenant_id ? tenants.find((t) => t.id === me.tenant_id) : undefined;
         return {
           ...me,
           phone_number: mockPhoneNumbers.get(me.id) ?? null,
+          ...(meTenant ? { tenant_settings: { ...meTenant.settings } } : {}),
         } as T;
       }
 
@@ -1404,7 +1407,18 @@ export function createMockTransport(): ApiTransport {
 
       if (path === '/api/v1/tenants/' && method === 'POST') {
         const payload = options.body as CreateTenantRequest;
-        if (!isValidSlug(payload.slug)) {
+        let resolvedSlug = payload.slug?.trim().toLowerCase() ?? '';
+        if (!resolvedSlug) {
+          const baseSlug = normalizeSlugDraft(payload.name || payload.display_name || 'campus');
+          const safeBase = baseSlug.length >= 3 ? baseSlug : `${baseSlug}uni`.slice(0, 40);
+          resolvedSlug = safeBase;
+          let suffix = 2;
+          while (tenants.some((t) => t.slug === resolvedSlug)) {
+            resolvedSlug = `${safeBase.slice(0, 35)}-${suffix}`;
+            suffix += 1;
+          }
+        }
+        if (!isValidSlug(resolvedSlug)) {
           throw normalizeApiError(400, { code: 'INVALID_SLUG', error: 'Invalid university slug.' });
         }
         if (!isValidHexColor(payload.primary_color)) {
@@ -1413,14 +1427,14 @@ export function createMockTransport(): ApiTransport {
         if (!isValidIanaTimezone(payload.timezone)) {
           throw normalizeApiError(400, { code: 'VALIDATION_ERROR', error: 'Invalid timezone.' });
         }
-        if (tenants.some((t) => t.slug === payload.slug)) {
+        if (tenants.some((t) => t.slug === resolvedSlug)) {
           throw normalizeApiError(409, { code: 'SLUG_EXISTS' });
         }
 
         const created: MockTenantRecord = {
           id: crypto.randomUUID(),
           name: payload.name.trim(),
-          slug: payload.slug.trim(),
+          slug: resolvedSlug,
           is_active: true,
           created_at: new Date().toISOString(),
           settings: {

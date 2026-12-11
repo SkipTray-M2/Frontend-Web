@@ -4,15 +4,12 @@ import { createTenant } from '../../../api/tenantsApi';
 import { ColorSwatchPreview } from '../../../components/graphics';
 import { Button, ErrorBanner, Modal, useToast } from '../../../components/ui';
 import { AppApiError, getErrorMessage } from '../../../core/api';
-import { formatTenantDomain } from '../../../core/utils/formatters';
 import {
   COMMON_IANA_TIMEZONES,
   isSafeHttpUrl,
   isValidEmail,
   isValidHexColor,
   isValidIanaTimezone,
-  isValidSlug,
-  normalizeSlugDraft,
 } from '../../../core/utils/validators';
 import type { TenantDto } from '../../../types/tenants';
 import { OnboardingCredentialCard } from './OnboardingCredentialCard';
@@ -31,8 +28,6 @@ export function OnboardUniversityModal({
   const { pushToast } = useToast();
 
   const [name, setName] = useState('');
-  const [slug, setSlug] = useState('');
-  const [slugEdited, setSlugEdited] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
   const [primaryColor, setPrimaryColor] = useState('#4F46E5');
@@ -45,7 +40,6 @@ export function OnboardUniversityModal({
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [slugError, setSlugError] = useState<string | null>(null);
   const [adminEmailError, setAdminEmailError] = useState<string | null>(null);
 
   const [createdTenant, setCreatedTenant] = useState<TenantDto | null>(null);
@@ -58,8 +52,6 @@ export function OnboardUniversityModal({
   useEffect(() => {
     if (!open) return;
     setName('');
-    setSlug('');
-    setSlugEdited(false);
     setDisplayName('');
     setLogoUrl('');
     setPrimaryColor('#4F46E5');
@@ -70,7 +62,6 @@ export function OnboardUniversityModal({
     setAdminPassword('');
     setSubmitting(false);
     setFormError(null);
-    setSlugError(null);
     setAdminEmailError(null);
     setCreatedTenant(null);
     setProvisionedCreds(null);
@@ -92,29 +83,14 @@ export function OnboardUniversityModal({
     onClose();
   };
 
-  const handleNameChange = (val: string) => {
-    setName(val);
-    if (!slugEdited && !createdTenant) {
-      setSlug(normalizeSlugDraft(val));
-      setSlugError(null);
-    }
-  };
-
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
-    setSlugError(null);
     setAdminEmailError(null);
 
     if (!createdTenant) {
       if (name.trim().length < 2) {
         setFormError('University name must be at least 2 characters.');
-        return;
-      }
-      if (!isValidSlug(slug)) {
-        setSlugError(
-          'Slug must be 3–40 chars: lowercase letters, digits, and internal hyphens only.',
-        );
         return;
       }
       if (!displayName.trim()) {
@@ -157,7 +133,6 @@ export function OnboardUniversityModal({
       if (!activeTenant) {
         activeTenant = await createTenant({
           name: name.trim(),
-          slug: slug.trim(),
           display_name: displayName.trim(),
           ...(logoUrl.trim() ? { logo_url: logoUrl.trim() } : {}),
           primary_color: primaryColor.toUpperCase(),
@@ -191,9 +166,7 @@ export function OnboardUniversityModal({
       });
       pushToast(`${activeTenant.name} and initial University Admin created.`, 'success');
     } catch (err) {
-      if (err instanceof AppApiError && err.code === 'SLUG_EXISTS') {
-        setSlugError(err.message);
-      } else if (err instanceof AppApiError && err.code === 'EMAIL_EXISTS') {
+      if (err instanceof AppApiError && err.code === 'EMAIL_EXISTS') {
         setAdminEmailError(err.message);
       } else {
         setFormError(getErrorMessage(err, 'Failed to onboard university.'));
@@ -273,7 +246,7 @@ export function OnboardUniversityModal({
                 required
                 disabled={Boolean(createdTenant)}
                 value={name}
-                onChange={(e) => handleNameChange(e.target.value)}
+                onChange={(e) => setName(e.target.value)}
                 placeholder="RV College of Engineering"
                 className="mt-1.5 h-9 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none disabled:bg-slate-100"
               />
@@ -294,42 +267,6 @@ export function OnboardUniversityModal({
                 className="mt-1.5 h-9 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none disabled:bg-slate-100"
               />
             </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between">
-              <label htmlFor="tenant-slug" className="block text-xs font-medium text-slate-700">
-                Subdomain Slug
-              </label>
-              <span className="font-mono text-[11px] text-slate-500">
-                {slug ? formatTenantDomain(slug) : formatTenantDomain('<slug>')}
-              </span>
-            </div>
-            <input
-              id="tenant-slug"
-              type="text"
-              required
-              disabled={Boolean(createdTenant)}
-              value={slug}
-              onChange={(e) => {
-                setSlugEdited(true);
-                setSlug(e.target.value.toLowerCase());
-                setSlugError(null);
-              }}
-              placeholder="rvce"
-              className={`mt-1.5 h-9 w-full rounded-lg border px-3 font-mono text-sm text-slate-900 focus:ring-2 focus:outline-none disabled:bg-slate-100 ${
-                slugError || (slug && !isValidSlug(slug))
-                  ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
-                  : 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20'
-              }`}
-            />
-            {slugError ? (
-              <p className="mt-1 text-xs text-rose-600">{slugError}</p>
-            ) : slug && !isValidSlug(slug) ? (
-              <p className="mt-1 text-xs text-rose-600">
-                Must match 3–40 chars: lowercase alphanumeric with internal hyphens only.
-              </p>
-            ) : null}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -394,7 +331,6 @@ export function OnboardUniversityModal({
 
           <ColorSwatchPreview
             displayName={displayName || name}
-            slug={slug}
             primaryColor={primaryColor}
             logoUrl={logoUrl}
           />
