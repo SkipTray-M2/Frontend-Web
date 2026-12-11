@@ -2,9 +2,16 @@ import type {
   ListTenantPaymentIntentsResponse,
   PaymentIntentStatusResponse,
 } from '../../api/payments';
+import type { StudentBulkProvisionResponse } from '../../api/uniAdminUsersApi';
 import type {
+  BulkCsvRowError,
+  BulkCsvUploadResponse,
+  CampusUserDto,
+  CampusUserRole,
   CanteenAdminDto,
   ConsumerStrikeDto,
+  CreateCampusUserRequest,
+  CreateCampusUserResponse,
   MeProfileDto,
   ProvisionCanteenAdminRequest,
   ProvisionCanteenAdminResponse,
@@ -59,6 +66,7 @@ import type {
 import { getAuthAdapter } from '../auth/authAdapter';
 import { generateTempPassword } from '../utils/formatters';
 import {
+  isValidEmail,
   isValidHexColor,
   isValidIanaTimezone,
   isValidPhoneNumber,
@@ -174,6 +182,74 @@ export function createMockTransport(): ApiTransport {
       tenant_slug: 'pes-university',
       must_change_password: true,
       created_at: '2026-10-19T10:25:00Z',
+    },
+  ];
+
+  const campusUsers: (CampusUserDto & { tenant_id: string })[] = [
+    {
+      id: '66666666-6666-4666-8666-666666666661',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      email: 'aarav.sharma@rvce.edu',
+      full_name: 'Aarav Sharma',
+      name: 'Aarav Sharma',
+      role: 'STUDENT',
+      canteen_id: null,
+      canteen_name: null,
+      is_active: true,
+      must_change_password: false,
+      created_at: '2026-10-15T09:10:00Z',
+    },
+    {
+      id: '66666666-6666-4666-8666-666666666663',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      email: 'raghavendra.k@rvce.edu',
+      full_name: 'Dr. Raghavendra K',
+      name: 'Dr. Raghavendra K',
+      role: 'TEACHER',
+      canteen_id: null,
+      canteen_name: null,
+      is_active: true,
+      must_change_password: false,
+      created_at: '2026-10-18T11:30:00Z',
+    },
+    {
+      id: '77777777-7777-4777-8777-777777777771',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      email: 'visitor.alumni@rvce.edu',
+      full_name: 'Sneha Iyer',
+      name: 'Sneha Iyer',
+      role: 'GUEST',
+      canteen_id: null,
+      canteen_name: null,
+      is_active: true,
+      must_change_password: true,
+      created_at: '2026-11-05T14:20:00Z',
+    },
+    {
+      id: '55555555-5555-4555-8555-555555555551',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      email: 'staff@rvce.edu',
+      full_name: 'Karthik S',
+      name: 'Karthik S',
+      role: 'STAFF',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      is_active: true,
+      must_change_password: false,
+      created_at: '2026-10-14T08:00:00Z',
+    },
+    {
+      id: '44444444-4444-4444-8444-444444444441',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      email: 'meera.nair@rvce.edu',
+      full_name: 'Meera Nair',
+      name: 'Meera Nair',
+      role: 'CANTEEN_ADMIN',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      is_active: true,
+      must_change_password: false,
+      created_at: '2026-10-13T09:05:00Z',
     },
   ];
 
@@ -1175,6 +1251,13 @@ export function createMockTransport(): ApiTransport {
             }
             return false;
           });
+          removeMatching(campusUsers, (user) => {
+            if (user.canteen_id === target.id) {
+              cascadeDeletedIds.add(user.id);
+              return true;
+            }
+            return false;
+          });
           removeMatching(paymentIntents, (intent) => intent.canteen_id === target.id);
           for (const log of provisioningLogs) {
             if (log.canteen_id === target.id) {
@@ -1230,6 +1313,240 @@ export function createMockTransport(): ApiTransport {
               must_change_password: false,
             }));
           return { count: rows.length, next: null, previous: null, page: 1, page_size: 25, results: rows } as T;
+        }
+
+        if (
+          (path === '/api/v1/uni-admin/students/provisioning/template' ||
+            path === '/api/v1/uni-admin/students/provisioning/template/') &&
+          method === 'GET'
+        ) {
+          return 'name,email,roll_number,department,phone_number\n' as T;
+        }
+
+        if (path === '/api/v1/uni-admin/users/template' && method === 'GET') {
+          return 'email,full_name,role,canteen_id\n' as T;
+        }
+
+        if (path === '/api/v1/uni-admin/users' && method === 'GET') {
+          const q = String(query.q ?? '').trim().toLowerCase();
+          const roleFilter = String(query.role ?? '').trim().toUpperCase();
+          const filtered = campusUsers.filter((u) => {
+            if (u.tenant_id !== tenant.id) return false;
+            if (roleFilter && u.role !== roleFilter) return false;
+            if (
+              q &&
+              !u.full_name.toLowerCase().includes(q) &&
+              !u.email.toLowerCase().includes(q)
+            ) {
+              return false;
+            }
+            return true;
+          });
+          return paginate(filtered, Number(query.page ?? 1), 10) as T;
+        }
+
+        if (path === '/api/v1/uni-admin/users' && method === 'POST') {
+          const payload = options.body as CreateCampusUserRequest;
+          const normalizedEmail = payload.email.trim().toLowerCase();
+          const trimmedName = payload.full_name.trim();
+          const validRoles: CampusUserRole[] = [
+            'STUDENT',
+            'TEACHER',
+            'GUEST',
+            'STAFF',
+            'CANTEEN_ADMIN',
+          ];
+          if (!isValidEmail(normalizedEmail)) {
+            throw normalizeApiError(400, { error: 'Valid email address is required.' });
+          }
+          if (!trimmedName) {
+            throw normalizeApiError(400, { error: 'Full name is required.' });
+          }
+          if (!validRoles.includes(payload.role)) {
+            throw normalizeApiError(400, { error: 'Unsupported campus user role.' });
+          }
+          if (
+            campusUsers.some(
+              (u) => u.tenant_id === tenant.id && u.email.toLowerCase() === normalizedEmail,
+            )
+          ) {
+            throw normalizeApiError(409, { code: 'EMAIL_EXISTS' });
+          }
+          const needsCanteen = payload.role === 'STAFF' || payload.role === 'CANTEEN_ADMIN';
+          const linkedCanteen = payload.canteen_id
+            ? canteens.find((c) => c.id === payload.canteen_id && c.tenant_id === tenant.id)
+            : undefined;
+          if (needsCanteen && !linkedCanteen) {
+            throw normalizeApiError(400, {
+              error: `A valid canteen_id is required for ${payload.role} accounts.`,
+            });
+          }
+          const createdId = crypto.randomUUID();
+          const createdAt = new Date().toISOString();
+          const tempPw = generateTempPassword();
+          const record: CampusUserDto & { tenant_id: string } = {
+            id: createdId,
+            tenant_id: tenant.id,
+            email: normalizedEmail,
+            full_name: trimmedName,
+            name: trimmedName,
+            role: payload.role,
+            canteen_id: linkedCanteen?.id ?? null,
+            canteen_name: linkedCanteen?.name ?? null,
+            is_active: true,
+            must_change_password: true,
+            created_at: createdAt,
+          };
+          campusUsers.unshift(record);
+          if (payload.role === 'CANTEEN_ADMIN' && linkedCanteen) {
+            linkedCanteen.assigned_canteen_admin = {
+              id: createdId,
+              name: trimmedName,
+              email: normalizedEmail,
+            };
+          }
+          const res: CreateCampusUserResponse = {
+            ...record,
+            temporary_password: tempPw,
+          };
+          return res as T;
+        }
+
+        if (
+          (path === '/api/v1/uni-admin/students/provisioning/import' ||
+            path === '/api/v1/uni-admin/students/provisioning/import/' ||
+            path === '/api/v1/uni-admin/users/bulk') &&
+          method === 'POST'
+        ) {
+          if (!(options.body instanceof FormData)) {
+            throw normalizeApiError(400, { error: 'CSV upload requires multipart/form-data.' });
+          }
+          const uploaded = options.body.get('file');
+          if (!(uploaded instanceof File)) {
+            throw normalizeApiError(400, { error: 'CSV file field "file" is required.' });
+          }
+          const rawCsv = await uploaded.text();
+          const lines = rawCsv
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean);
+          if (lines.length < 2) {
+            throw normalizeApiError(400, {
+              error: 'CSV file must include a header row and at least one user row.',
+            });
+          }
+          const headerCols = lines[0]!.split(',').map((h) => h.trim().toLowerCase());
+          const emailIdx = headerCols.indexOf('email');
+          const fullNameIdx = headerCols.indexOf('full_name');
+          const nameIdx = fullNameIdx >= 0 ? fullNameIdx : headerCols.indexOf('name');
+          const roleIdx = headerCols.indexOf('role');
+          const canteenIdx = headerCols.indexOf('canteen_id');
+          const isStudentCsv = path.includes('/students/provisioning/') && roleIdx === -1;
+          if (emailIdx === -1 || nameIdx === -1 || (!isStudentCsv && roleIdx === -1)) {
+            throw normalizeApiError(400, {
+              error: isStudentCsv
+                ? 'Invalid CSV header. Expected: name,email,roll_number,department,phone_number'
+                : 'Invalid CSV header. Expected: email,full_name,role,canteen_id',
+            });
+          }
+
+          const validRoles: CampusUserRole[] = [
+            'STUDENT',
+            'TEACHER',
+            'GUEST',
+            'STAFF',
+            'CANTEEN_ADMIN',
+          ];
+          let createdCount = 0;
+          let skippedCount = 0;
+          const rowErrors: BulkCsvRowError[] = [];
+
+          for (let i = 1; i < lines.length; i += 1) {
+            const rowNum = i + 1;
+            const cols = lines[i]!.split(',').map((c) => c.trim());
+            const email = (cols[emailIdx] ?? '').toLowerCase();
+            const fullName = cols[nameIdx] ?? '';
+            const role: CampusUserRole = isStudentCsv
+              ? 'STUDENT'
+              : ((cols[roleIdx] ?? '').toUpperCase() as CampusUserRole);
+            const canteenIdRaw = canteenIdx >= 0 ? cols[canteenIdx] ?? '' : '';
+
+            if (!isValidEmail(email)) {
+              rowErrors.push({ row: rowNum, email: email || '—', reason: 'Invalid email format.' });
+              continue;
+            }
+            if (!fullName) {
+              rowErrors.push({
+                row: rowNum,
+                email,
+                reason: isStudentCsv ? 'Missing name.' : 'Missing full_name.',
+              });
+              continue;
+            }
+            if (!validRoles.includes(role)) {
+              rowErrors.push({
+                row: rowNum,
+                email,
+                reason: `Invalid role "${cols[roleIdx] ?? ''}". Allowed: STUDENT, TEACHER, GUEST, STAFF, CANTEEN_ADMIN.`,
+              });
+              continue;
+            }
+            if (
+              campusUsers.some(
+                (u) => u.tenant_id === tenant.id && u.email.toLowerCase() === email,
+              )
+            ) {
+              if (isStudentCsv) {
+                skippedCount += 1;
+              } else {
+                rowErrors.push({ row: rowNum, email, reason: 'Email already exists in tenant.' });
+              }
+              continue;
+            }
+            const needsCanteen = role === 'STAFF' || role === 'CANTEEN_ADMIN';
+            const linkedCanteen = canteenIdRaw
+              ? canteens.find((c) => c.id === canteenIdRaw && c.tenant_id === tenant.id)
+              : undefined;
+            if (needsCanteen && !linkedCanteen) {
+              rowErrors.push({
+                row: rowNum,
+                email,
+                reason: `Role ${role} requires a valid canteen_id.`,
+              });
+              continue;
+            }
+
+            campusUsers.unshift({
+              id: crypto.randomUUID(),
+              tenant_id: tenant.id,
+              email,
+              full_name: fullName,
+              name: fullName,
+              role,
+              canteen_id: linkedCanteen?.id ?? null,
+              canteen_name: linkedCanteen?.name ?? null,
+              is_active: true,
+              must_change_password: true,
+              created_at: new Date().toISOString(),
+            });
+            createdCount += 1;
+          }
+
+          if (isStudentCsv) {
+            const result: StudentBulkProvisionResponse = {
+              created_count: createdCount,
+              skipped_count: skippedCount,
+              failed_count: rowErrors.length,
+              errors: rowErrors,
+            };
+            return result as T;
+          }
+          const result: BulkCsvUploadResponse = {
+            created_count: createdCount,
+            failed_count: rowErrors.length,
+            errors: rowErrors,
+          };
+          return result as T;
         }
 
         if (path === '/api/v1/accounts/provision-canteen-admin' && method === 'POST') {
@@ -1854,6 +2171,12 @@ export function createMockTransport(): ApiTransport {
           (staff) =>
             staff.tenant_id === tenantId ||
             Boolean(staff.canteen_id && tenantCanteenIds.has(staff.canteen_id)),
+        );
+        removeMatching(
+          campusUsers,
+          (user) =>
+            user.tenant_id === tenantId ||
+            Boolean(user.canteen_id && tenantCanteenIds.has(user.canteen_id)),
         );
         removeMatching(canteens, (canteen) => canteen.tenant_id === tenantId);
         removeMatching(kitchenOrders, (order) => tenantCanteenIds.has(order.canteen_id));
