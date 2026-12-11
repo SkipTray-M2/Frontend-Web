@@ -378,11 +378,10 @@ export function OnboardUniversityModal({
                       setAdminEmailError(null);
                     }}
                     placeholder="uniadmin@university.edu"
-                    className={`mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 focus:ring-2 focus:outline-none ${
-                      adminEmailError
+                    className={`mt-1 h-9 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 focus:ring-2 focus:outline-none ${adminEmailError
                         ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
                         : 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20'
-                    }`}
+                      }`}
                   />
                   {adminEmailError && (
                     <p className="mt-1 text-xs text-rose-600">{adminEmailError}</p>
