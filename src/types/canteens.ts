@@ -36,6 +36,7 @@ export interface MenuItemDto {
   name: string;
   short_description: string | null;
   description?: string | null;
+  image_url?: string | null;
   category: string;
   price: number | string;
   is_veg?: boolean;

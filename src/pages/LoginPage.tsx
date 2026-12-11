@@ -4,13 +4,33 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SkipTrayLogo } from '../components/graphics';
 import { Button, Card, CardBody, ErrorBanner } from '../components/ui';
 import { getErrorMessage } from '../core/api';
-import { getHomePathForRole, useAuth } from '../core/auth';
+import {
+  canAccessCustomerMenu,
+  getHomePathForRole,
+  isCustomerMenuPath,
+  useAuth,
+} from '../core/auth';
 import { isMockModeEnabled } from '../core/config/env';
 import { useTenant } from '../core/tenant';
 import { formatTenantDomain } from '../core/utils/formatters';
 import { isSafeHttpUrl, isSafeInternalRedirect } from '../core/utils/validators';
+import type { UserRole } from '../types/enums';
 
-function resolvePostLoginDestination(roleHome: string, redirectParam: string | null): string {
+function resolvePostLoginDestination(
+  role: UserRole,
+  redirectParam: string | null,
+): string | null {
+  if (
+    isSafeInternalRedirect(redirectParam) &&
+    isCustomerMenuPath(redirectParam) &&
+    canAccessCustomerMenu(role)
+  ) {
+    return redirectParam;
+  }
+  const roleHome = getHomePathForRole(role);
+  if (!roleHome) {
+    return null;
+  }
   if (isSafeInternalRedirect(redirectParam) && redirectParam.startsWith(roleHome)) {
     return redirectParam;
   }
@@ -51,14 +71,12 @@ export function LoginPage() {
         navigate('/setup-password', { replace: true });
         return;
       }
-      const roleHome = getHomePathForRole(profile.role);
-      if (!roleHome) {
+      const destination = resolvePostLoginDestination(profile.role, searchParams.get('redirect'));
+      if (!destination) {
         navigate('/403', { replace: true });
         return;
       }
-      navigate(resolvePostLoginDestination(roleHome, searchParams.get('redirect')), {
-        replace: true,
-      });
+      navigate(destination, { replace: true });
     }
   }, [status, profile, navigate, searchParams]);
 
@@ -81,14 +99,12 @@ export function LoginPage() {
         navigate('/setup-password', { replace: true });
         return;
       }
-      const roleHome = getHomePathForRole(me.role);
-      if (!roleHome) {
+      const destination = resolvePostLoginDestination(me.role, searchParams.get('redirect'));
+      if (!destination) {
         navigate('/403', { replace: true });
         return;
       }
-      navigate(resolvePostLoginDestination(roleHome, searchParams.get('redirect')), {
-        replace: true,
-      });
+      navigate(destination, { replace: true });
     } catch (err) {
       setFormError(getErrorMessage(err, 'Unable to sign in. Please check your credentials.'));
     } finally {

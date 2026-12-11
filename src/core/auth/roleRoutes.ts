@@ -16,6 +16,13 @@ export const RESTRICTED_WEB_ROLES: readonly UserRole[] = [
   'GUEST',
 ] as const;
 
+export const CUSTOMER_MENU_ROLES: readonly UserRole[] = RESTRICTED_WEB_ROLES;
+
+export const MENU_ALLOWED_ROLES: readonly UserRole[] = [
+  ...ALLOWED_WEB_ROLES,
+  ...CUSTOMER_MENU_ROLES,
+] as const;
+
 export const ROLE_HOME_PATHS: Partial<Record<UserRole, string>> = {
   SUPER_ADMIN: '/super-admin',
   UNI_ADMIN: '/uni-admin',
@@ -32,6 +39,16 @@ export function isWebPortalRole(role?: string | null): boolean {
 export function isRestrictedWebRole(role?: string | null): boolean {
   if (!role) return false;
   return RESTRICTED_WEB_ROLES.includes(role as UserRole);
+}
+
+export function canAccessCustomerMenu(role?: string | null): boolean {
+  if (!role) return false;
+  return MENU_ALLOWED_ROLES.includes(role as UserRole);
+}
+
+export function isCustomerMenuPath(path: string | null | undefined): boolean {
+  if (!path) return false;
+  return path === '/menu' || path.startsWith('/menu?') || path.startsWith('/menu/');
 }
 
 export function getHomePathForRole(role?: string | null): string | null {

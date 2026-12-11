@@ -40,7 +40,7 @@ export function deleteCanteen(canteenId: string): Promise<void> {
   });
 }
 
-function normalizeMenuItem(raw: MenuItemDto): MenuItemDto {
+export function normalizeMenuItem(raw: MenuItemDto): MenuItemDto {
   const resolved =
     raw.short_description !== undefined
       ? raw.short_description?.trim() || null

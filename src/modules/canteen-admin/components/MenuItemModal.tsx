@@ -3,8 +3,13 @@ import { createCanteenMenuItem, updateCanteenMenuItem } from '../../../api/cante
 import { Button, ErrorBanner, Modal, useToast } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
 import type { InvProductDto } from '../../../types/canteenAdmin';
-import type { MenuItemDto, UpsertMenuItemRequest, VegNonVeg } from '../../../types/canteens';
-import { resolveVegType } from '../utils';
+import type { MenuItemDto, VegNonVeg } from '../../../types/canteens';
+import {
+  buildMenuItemPayload,
+  MENU_SHORT_DESCRIPTION_MAX_LENGTH,
+  resolveVegType,
+  validateShortDescription,
+} from '../utils';
 
 interface MenuItemModalProps {
   open: boolean;
@@ -30,16 +35,26 @@ export function MenuItemModal({
   const { pushToast } = useToast();
   const isEdit = Boolean(item);
 
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState('');
-  const [price, setPrice] = useState('');
-  const [vegNonVeg, setVegNonVeg] = useState<VegNonVeg>('VEG');
-  const [prepTime, setPrepTime] = useState('15');
-  const [gstRate, setGstRate] = useState('');
-  const [hsnCode, setHsnCode] = useState('');
-  const [invProductId, setInvProductId] = useState('');
-  const [shortDescription, setShortDescription] = useState('');
-  const [isSoldOut, setIsSoldOut] = useState(false);
+  const [name, setName] = useState(item?.name ?? '');
+  const [category, setCategory] = useState(item?.category ?? '');
+  const [price, setPrice] = useState(item ? String(item.price) : '');
+  const [vegNonVeg, setVegNonVeg] = useState<VegNonVeg>(item ? resolveVegType(item) : 'VEG');
+  const [prepTime, setPrepTime] = useState(item ? String(item.prep_time_minutes ?? 15) : '15');
+  const [gstRate, setGstRate] = useState(
+    item?.gst_rate_percent !== undefined && item?.gst_rate_percent !== null
+      ? String(item.gst_rate_percent)
+      : '',
+  );
+  const [hsnCode, setHsnCode] = useState(item?.hsn_code ?? '');
+  const [invProductId, setInvProductId] = useState(item?.inv_product_id ?? '');
+  const [shortDescription, setShortDescription] = useState(
+    item
+      ? item.short_description !== undefined
+        ? (item.short_description ?? '')
+        : (item.description ?? '')
+      : '',
+  );
+  const [isSoldOut, setIsSoldOut] = useState(Boolean(item?.is_sold_out));
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,34 +130,25 @@ export function MenuItemModal({
       return;
     }
 
-    const trimmedShortDescription = shortDescription.trim();
-    const initialShortDescription = (
-      item
-        ? item.short_description !== undefined
-          ? (item.short_description ?? '')
-          : (item.description ?? '')
-        : ''
-    ).trim();
-    const shortDescriptionChanged = Boolean(item) && trimmedShortDescription !== initialShortDescription;
+    const shortDescError = validateShortDescription(shortDescription);
+    if (shortDescError) {
+      setError(shortDescError);
+      return;
+    }
 
-    const payload: UpsertMenuItemRequest = {
+    const payload = buildMenuItemPayload({
       name: trimmedName,
       category: trimmedCategory,
-      price: Math.round(parsedPrice * 100) / 100,
-      veg_non_veg: vegNonVeg,
-      prep_time_minutes: parsedPrep,
-      gst_rate_percent: parsedGst,
-      hsn_code: hsnCode.trim() || null,
-      inv_product_id: invProductId || null,
-      is_sold_out: isSoldOut,
-      ...(item
-        ? shortDescriptionChanged
-          ? { short_description: trimmedShortDescription || null }
-          : {}
-        : trimmedShortDescription
-          ? { short_description: trimmedShortDescription }
-          : {}),
-    };
+      price: parsedPrice,
+      vegNonVeg,
+      prepTimeMinutes: parsedPrep,
+      gstRatePercent: parsedGst,
+      hsnCode,
+      invProductId,
+      isSoldOut,
+      shortDescription,
+      existingItem: item,
+    });
 
     setSubmitting(true);
     try {
@@ -338,7 +344,7 @@ export function MenuItemModal({
             <textarea
               id="menu-item-short-description"
               rows={2}
-              maxLength={300}
+              maxLength={MENU_SHORT_DESCRIPTION_MAX_LENGTH}
               value={shortDescription}
               onChange={(e) => setShortDescription(e.target.value)}
               placeholder="Enter a short description for this menu item..."

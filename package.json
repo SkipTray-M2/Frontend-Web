@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "lint": "eslint .",
+    "test": "node scripts/run-tests.mjs",
     "format": "prettier --write .",
     "audit:deps": "npm audit --audit-level=high"
   },

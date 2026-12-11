@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { getHomePathForRole, useAuth } from './core/auth';
+import { getHomePathForRole, MENU_ALLOWED_ROLES, ProtectedRoute, useAuth } from './core/auth';
 import { CanteenAdminRoutes } from './modules/canteen-admin/routes';
+import { CustomerMenuPage } from './modules/menu/pages/CustomerMenuPage';
 import { StaffRoutes } from './modules/staff/routes';
 import { SuperAdminRoutes } from './modules/super-admin/routes';
 import { UniAdminRoutes } from './modules/uni-admin/routes';
@@ -60,7 +61,14 @@ export function App() {
       <Route path="/audit" element={<PreserveSearchRedirect to="/uni-admin/audit" />} />
       <Route path="/kitchen" element={<PreserveSearchRedirect to="/staff/kitchen" />} />
       <Route path="/handover" element={<PreserveSearchRedirect to="/staff/handover" />} />
-      <Route path="/menu" element={<PreserveSearchRedirect to="/staff/menu" />} />
+      <Route
+        path="/menu"
+        element={
+          <ProtectedRoute allowedRoles={MENU_ALLOWED_ROLES}>
+            <CustomerMenuPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

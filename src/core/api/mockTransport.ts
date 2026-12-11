@@ -1,11 +1,5 @@
 import type {
-  BulkCsvRowError,
-  BulkCsvUploadResponse,
-  CampusUserDto,
-  CampusUserRole,
   ConsumerStrikeDto,
-  CreateCampusUserRequest,
-  CreateCampusUserResponse,
   MeProfileDto,
   ProvisionCanteenAdminRequest,
   ProvisionCanteenAdminResponse,
@@ -64,6 +58,44 @@ import {
 
 interface MockTenantRecord extends TenantDto {
   active_orders_count: number;
+}
+
+type CampusUserRole = 'STUDENT' | 'TEACHER' | 'GUEST' | 'STAFF' | 'CANTEEN_ADMIN';
+
+interface CampusUserDto {
+  id: string;
+  email: string;
+  full_name: string;
+  name?: string;
+  role: CampusUserRole;
+  canteen_id: string | null;
+  canteen_name: string | null;
+  is_active: boolean;
+  must_change_password: boolean;
+  created_at: string;
+}
+
+interface CreateCampusUserRequest {
+  email: string;
+  full_name: string;
+  role: CampusUserRole;
+  canteen_id?: string;
+}
+
+interface CreateCampusUserResponse extends CampusUserDto {
+  temporary_password?: string;
+}
+
+interface BulkCsvRowError {
+  row: number;
+  email: string;
+  reason: string;
+}
+
+interface BulkCsvUploadResponse {
+  created_count: number;
+  failed_count: number;
+  errors: BulkCsvRowError[];
 }
 
 function paginate<T>(items: T[], page = 1, pageSize = 10): PaginatedResponse<T> {
@@ -916,7 +948,7 @@ export function createMockTransport(): ApiTransport {
           return created as T;
         }
 
-        const canteenItemMatch = /^\/api\/v1\/canteens\/([^/]+)$/.exec(path);
+        const canteenItemMatch = /^\/api\/v1\/canteens\/([^/]+)\/?$/.exec(path);
         if (canteenItemMatch && method === 'PATCH') {
           const target = canteens.find(
             (c) => c.id === canteenItemMatch[1] && c.tenant_id === tenant.id,
@@ -1308,10 +1340,37 @@ export function createMockTransport(): ApiTransport {
         }
       }
 
+      // Customer Read-Only Menu Endpoints (STUDENT / TEACHER / GUEST)
+      if (me.role === 'STUDENT' || me.role === 'TEACHER' || me.role === 'GUEST') {
+        const tenantId = me.tenant_id ?? tenants[0]!.id;
+
+        if (path === '/api/v1/canteens/' && method === 'GET') {
+          return canteens.filter((c) => c.tenant_id === tenantId && c.is_active) as T;
+        }
+
+        const customerMenuMatch = /^\/api\/v1\/canteens\/([^/]+)\/items\/?$/.exec(path);
+        if (customerMenuMatch && method === 'GET') {
+          const targetCanteen = canteens.find(
+            (c) => c.id === customerMenuMatch[1] && c.tenant_id === tenantId,
+          );
+          if (!targetCanteen) {
+            throw normalizeApiError(404, { error: 'Canteen not found.' });
+          }
+          return menuItems.filter((m) => m.canteen_id === targetCanteen.id) as T;
+        }
+
+        throw normalizeApiError(403, { code: 'RESTRICTED_ROLE', error: 'Access denied.' });
+      }
+
       // STAFF / CANTEEN_ADMIN Kitchen & Counter Endpoints
       if (me.role === 'STAFF' || me.role === 'CANTEEN_ADMIN') {
         const canteenId = me.canteen_id ?? 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1';
         const canteen = canteens.find((c) => c.id === canteenId);
+
+        if (path === '/api/v1/canteens/' && method === 'GET') {
+          const tenantId = me.tenant_id ?? tenants[0]!.id;
+          return canteens.filter((c) => c.tenant_id === tenantId) as T;
+        }
 
         if (path === '/api/v1/orders/kitchen-queue' && method === 'GET') {
           const active = kitchenOrders.filter(
@@ -1338,8 +1397,8 @@ export function createMockTransport(): ApiTransport {
           const order = kitchenOrders.find((o) => o.id === orderStatusMatch[1]);
           if (!order) throw normalizeApiError(404, { error: 'Order not found.' });
           order.status = payload.status;
-          if (payload.rejection_reason) {
-            order.rejection_reason = payload.rejection_reason;
+          if (payload.cancellation_reason) {
+            order.rejection_reason = payload.cancellation_reason;
           }
           order.updated_at = new Date().toISOString();
           return { ...order } as T;
@@ -1356,7 +1415,7 @@ export function createMockTransport(): ApiTransport {
             }
           }
           const res: BatchPrepareResponse = {
-            updated_ids: updatedIds,
+            order_ids: updatedIds,
             status: 'PREPARING',
           };
           return res as T;
@@ -1688,7 +1747,7 @@ export function createMockTransport(): ApiTransport {
         const rawBody = options.body as
           | PatchSuperAdminTenantRequest
           | UpdateTenantSettingsRequest;
-        const payload = 'tenant_settings' in rawBody ? rawBody.tenant_settings : rawBody;
+        const payload = 'settings' in rawBody ? rawBody.settings : rawBody;
         if (!isValidHexColor(payload.primary_color)) {
           throw normalizeApiError(400, { code: 'INVALID_COLOR', error: 'Invalid hex color.' });
         }
@@ -1791,7 +1850,7 @@ export function createMockTransport(): ApiTransport {
         if (!tenant) throw normalizeApiError(404, { error: 'Target university not found.' });
         if (!tenant.is_active) throw normalizeApiError(409, { code: 'TENANT_INACTIVE' });
         const normalizedEmail = payload.email.trim().toLowerCase();
-        const trimmedName = payload.full_name.trim();
+        const trimmedName = payload.name.trim();
         if (uniAdmins.some((a) => a.email.toLowerCase() === normalizedEmail)) {
           throw normalizeApiError(409, { code: 'EMAIL_EXISTS' });
         }

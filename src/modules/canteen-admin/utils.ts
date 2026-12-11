@@ -1,6 +1,65 @@
 import type { PillTone } from '../../components/ui';
-import type { MenuItemDto, VegNonVeg } from '../../types/canteens';
+import type { MenuItemDto, UpsertMenuItemRequest, VegNonVeg } from '../../types/canteens';
 import type { KitchenOrderDto } from '../../types/orders';
+
+export const MENU_SHORT_DESCRIPTION_MAX_LENGTH = 300;
+
+export function validateShortDescription(raw: string): string | null {
+  if (raw.trim().length > MENU_SHORT_DESCRIPTION_MAX_LENGTH) {
+    return `Short description must be ${MENU_SHORT_DESCRIPTION_MAX_LENGTH} characters or fewer.`;
+  }
+  return null;
+}
+
+export interface BuildMenuItemPayloadInput {
+  name: string;
+  category: string;
+  price: number;
+  vegNonVeg: VegNonVeg;
+  prepTimeMinutes: number;
+  gstRatePercent: number | null;
+  hsnCode: string;
+  invProductId: string;
+  isSoldOut: boolean;
+  shortDescription: string;
+  existingItem: MenuItemDto | null;
+}
+
+/**
+ * Builds the create/update menu item payload while omitting unchanged descriptions
+ * on PATCH and sending null when an admin clears an existing description.
+ */
+export function buildMenuItemPayload(input: BuildMenuItemPayloadInput): UpsertMenuItemRequest {
+  const trimmedShortDescription = input.shortDescription.trim();
+  const initialShortDescription = (
+    input.existingItem
+      ? input.existingItem.short_description !== undefined
+        ? (input.existingItem.short_description ?? '')
+        : (input.existingItem.description ?? '')
+      : ''
+  ).trim();
+  const shortDescriptionChanged =
+    Boolean(input.existingItem) && trimmedShortDescription !== initialShortDescription;
+
+  return {
+    name: input.name,
+    category: input.category,
+    price: Math.round(input.price * 100) / 100,
+    veg_non_veg: input.vegNonVeg,
+    prep_time_minutes: input.prepTimeMinutes,
+    gst_rate_percent: input.gstRatePercent,
+    hsn_code: input.hsnCode.trim() || null,
+    inv_product_id: input.invProductId || null,
+    is_sold_out: input.isSoldOut,
+    ...(input.existingItem
+      ? shortDescriptionChanged
+        ? { short_description: trimmedShortDescription || null }
+        : {}
+      : trimmedShortDescription
+        ? { short_description: trimmedShortDescription }
+        : {}),
+  };
+}
 
 export const NO_SHOW_GRACE_MINUTES = 15;
 

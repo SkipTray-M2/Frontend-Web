@@ -13,7 +13,7 @@ import type { MeProfileDto } from '../../types/accounts';
 import { AppApiError, getErrorMessage, setActiveTenantSlug, setUnauthorizedHandler } from '../api';
 import { isSafeInternalRedirect, isValidSlug } from '../utils/validators';
 import { getAuthAdapter } from './authAdapter';
-import { isRestrictedWebRole, isWebPortalRole } from './roleRoutes';
+import { canAccessCustomerMenu, isRestrictedWebRole, isWebPortalRole } from './roleRoutes';
 
 export type ForbiddenReason = 'restricted_role' | 'unknown_role' | null;
 
@@ -65,7 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     try {
       const me = await getMe();
-      if (!isWebPortalRole(me.role)) {
+      const isAuthorizedWebOrMenuUser = isWebPortalRole(me.role) || canAccessCustomerMenu(me.role);
+      if (!isAuthorizedWebOrMenuUser) {
         isRoleGateSignOutRef.current = true;
         setActiveTenantSlug(null);
         setForbiddenReason(isRestrictedWebRole(me.role) ? 'restricted_role' : 'unknown_role');
