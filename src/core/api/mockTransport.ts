@@ -8,6 +8,7 @@ import type {
   ProvisionUniAdminResponse,
   ResetStrikesRequest,
   UniAdminDto,
+  UpdateMeRequest,
 } from '../../types/accounts';
 import type {
   CanteenStaffDto,
@@ -52,7 +53,13 @@ import type {
 } from '../../types/tenants';
 import { getAuthAdapter } from '../auth/authAdapter';
 import { generateTempPassword } from '../utils/formatters';
-import { isValidHexColor, isValidIanaTimezone, isValidSlug } from '../utils/validators';
+import {
+  isValidHexColor,
+  isValidIanaTimezone,
+  isValidPhoneNumber,
+  isValidSlug,
+  normalizePhoneNumber,
+} from '../utils/validators';
 import { normalizeApiError } from './errors';
 import {
   getActiveTenantSlug,
@@ -410,6 +417,7 @@ export function createMockTransport(): ApiTransport {
   ];
 
   let newStaffMustChangePassword = true;
+  const mockPhoneNumbers = new Map<string, string | null>();
 
   const staffAccounts: CanteenStaffDto[] = [
     {
@@ -778,8 +786,38 @@ export function createMockTransport(): ApiTransport {
 
       const me = resolveMeProfile();
 
+      if (path === '/api/v1/auth/refresh/' && method === 'POST') {
+        if (!session) {
+          throw normalizeApiError(401, { error: 'Session expired.' });
+        }
+        return { ok: true } as T;
+      }
+
       if (path === '/api/v1/accounts/me' && method === 'GET') {
-        return me as T;
+        return {
+          ...me,
+          phone_number: mockPhoneNumbers.get(me.id) ?? null,
+        } as T;
+      }
+
+      if (path === '/api/v1/accounts/me' && method === 'PATCH') {
+        const payload = (options.body ?? {}) as Partial<UpdateMeRequest>;
+        const rawPhone = payload.phone_number;
+        let nextPhone: string | null = null;
+        if (typeof rawPhone === 'string' && rawPhone.trim() !== '') {
+          if (!isValidPhoneNumber(rawPhone)) {
+            throw normalizeApiError(400, {
+              code: 'INVALID_PHONE_NUMBER',
+              error: 'Enter a valid phone number in international format (e.g. +919876543210).',
+            });
+          }
+          nextPhone = normalizePhoneNumber(rawPhone);
+        }
+        mockPhoneNumbers.set(me.id, nextPhone);
+        return {
+          ...me,
+          phone_number: nextPhone,
+        } as T;
       }
 
       if (path === '/api/v1/accounts/complete-password-setup' && method === 'POST') {
@@ -1555,7 +1593,7 @@ export function createMockTransport(): ApiTransport {
         return res as T;
       }
 
-      const deleteMatch = /^\/api\/v1\/tenants\/([^/]+)$/.exec(path);
+      const deleteMatch = /^\/api\/v1\/tenants\/([^/]+)\/?$/.exec(path);
       if (deleteMatch && method === 'DELETE') {
         const tenantId = deleteMatch[1]!;
         const idx = tenants.findIndex((t) => t.id === tenantId);

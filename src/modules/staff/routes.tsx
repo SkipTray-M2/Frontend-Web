@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { ProtectedRoute } from '../../core/auth';
+import { ProtectedRoute, useAuth } from '../../core/auth';
 import { AppShell } from '../../core/layout/AppShell';
 import { NotFoundPage } from '../../pages/NotFoundPage';
 import { QueueDelayHeaderBar } from './components/QueueDelayHeaderBar';
@@ -17,6 +17,19 @@ function StaffShell() {
 }
 
 export function StaffRoutes() {
+  const { isHydratingAuth } = useAuth();
+
+  if (isHydratingAuth) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+        <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+          <p className="mt-3 text-sm font-medium text-slate-700">Verifying operator session...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <ProtectedRoute allowedRoles={['STAFF', 'KITCHEN_STAFF', 'CANTEEN_ADMIN']}>
       <Routes>
