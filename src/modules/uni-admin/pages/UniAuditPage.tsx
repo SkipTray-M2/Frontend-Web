@@ -406,14 +406,14 @@ export function UniAuditPage() {
         })}
       </div>
 
-      {error && (
+      {error && activeTab !== 'payments' && (
         <ErrorBanner title="Unable to Load Logs" message={error} onRetry={() => void loadLogs()} />
       )}
 
       {activeTab === 'payments' ? (
         <PaymentsLedgerSection canteens={canteens} refreshKey={paymentsRefreshKey} />
       ) : (
-      <Card>
+        <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
           {activeTab === 'provisioning' && (
             <SelectFilter
@@ -525,7 +525,7 @@ export function UniAuditPage() {
             onPageChange={setPage}
           />
         )}
-      </Card>
+        </Card>
       )}
 
       <AuditMetadataModal

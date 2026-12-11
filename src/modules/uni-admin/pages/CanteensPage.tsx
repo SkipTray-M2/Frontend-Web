@@ -330,24 +330,28 @@ export function CanteensPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           label="Total Canteens"
-          value={loading ? '—' : canteens.length}
+          value={canteens.length}
+          loading={loading}
           icon={<Store className="h-4 w-4" aria-hidden="true" />}
         />
         <KpiCard
           label="Active Canteens"
-          value={loading ? '—' : activeCount}
+          value={activeCount}
+          loading={loading}
           tone="emerald"
           icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
         />
         <KpiCard
           label="Live Open Orders"
-          value={loading ? '—' : totalOpenOrders}
+          value={totalOpenOrders}
+          loading={loading}
           tone={totalOpenOrders > 0 ? 'rose' : 'slate'}
           icon={<ShoppingBag className="h-4 w-4" aria-hidden="true" />}
         />
         <KpiCard
           label="Admins Assigned"
-          value={loading ? '—' : `${assignedAdminCount}/${canteens.length}`}
+          value={`${assignedAdminCount}/${canteens.length}`}
+          loading={loading}
           tone="indigo"
           icon={<UserCheck className="h-4 w-4" aria-hidden="true" />}
         />

@@ -2,9 +2,10 @@ import type { ApiErrorEnvelope } from '../../types/common';
 import { getAuthAdapter } from '../auth/authAdapter';
 import { isMockModeEnabled } from '../config/env';
 import { getSupabaseClient } from '../supabase/client';
-import { normalizeApiError } from './errors';
+import { isTenantInactiveError, normalizeApiError } from './errors';
 import {
   getActiveTenantSlug,
+  notifyTenantInactive,
   notifyUnauthorized,
   type ApiTransport,
   type RequestOptions,
@@ -125,7 +126,15 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
         if (response.status === 401 && !options.skipUnauthorizedRedirect) {
           notifyUnauthorized();
         }
-        throw normalizeApiError(response.status, parsedBody);
+        const apiError = normalizeApiError(response.status, parsedBody);
+        if (
+          !options.omitTenantHeader &&
+          !isTenantHeaderExemptPath(path) &&
+          isTenantInactiveError(apiError)
+        ) {
+          notifyTenantInactive(apiError.message);
+        }
+        throw apiError;
       }
 
       return parsedBody as T;

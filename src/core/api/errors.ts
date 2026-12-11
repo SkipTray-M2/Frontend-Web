@@ -1,5 +1,52 @@
 import type { ApiErrorEnvelope } from '../../types/common';
 
+export const TENANT_INACTIVE_ERROR_CODES = new Set([
+  'TENANT_INACTIVE',
+  'TENANT_SUSPENDED',
+  'TENANT_DISABLED',
+  'UNIVERSITY_SUSPENDED',
+]);
+
+export function isMaxItemsExceededError(error: unknown): error is AppApiError {
+  return (
+    error instanceof AppApiError &&
+    error.status === 400 &&
+    error.code.toUpperCase() === 'MAX_ITEMS_EXCEEDED'
+  );
+}
+
+export function extractMaxItemsLimit(body?: ApiErrorEnvelope): number | null {
+  if (!body) return null;
+  const candidates: unknown[] = [body.max_items_per_order, body.allowed_limit, body.limit];
+  if (body.details && typeof body.details === 'object') {
+    const detailsObj = body.details as Record<string, unknown>;
+    candidates.push(
+      detailsObj.max_items_per_order,
+      detailsObj.allowed_limit,
+      detailsObj.limit,
+    );
+  }
+  for (const candidate of candidates) {
+    if (typeof candidate === 'number' && Number.isInteger(candidate) && candidate > 0) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+export function getMaxItemsExceededLimit(error: unknown): number | null {
+  if (!isMaxItemsExceededError(error)) return null;
+  return extractMaxItemsLimit(error.details);
+}
+
+export function isTenantInactiveError(error: unknown): error is AppApiError {
+  return (
+    error instanceof AppApiError &&
+    error.status === 403 &&
+    TENANT_INACTIVE_ERROR_CODES.has(error.code.toUpperCase())
+  );
+}
+
 export class AppApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -55,15 +102,17 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       return new AppApiError(
         403,
         rawCode,
-        'Your account requires a password setup before accessing platform controls.',
+        'Your account requires a password setup before accessing portal controls.',
         body,
       );
     }
-    if (rawCode === 'TENANT_SUSPENDED' || rawCode === 'TENANT_INACTIVE') {
+    if (TENANT_INACTIVE_ERROR_CODES.has(rawCode)) {
       return new AppApiError(
         403,
         rawCode,
-        'This university account is currently suspended. Contact your SkipTray administrator.',
+        body?.error ??
+          body?.detail ??
+          'This university account is currently suspended. Contact your SkipTray administrator.',
         body,
       );
     }
@@ -135,9 +184,77 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
         body,
       );
     }
+    if (
+      rawCode === 'ALREADY_COLLECTED' ||
+      rawCode === 'ORDER_ALREADY_COLLECTED' ||
+      rawCode === 'ALREADY_COMPLETED' ||
+      rawCode === 'ORDER_ALREADY_COMPLETED' ||
+      rawCode === 'OTP_ALREADY_USED' ||
+      rawCode === 'ALREADY_USED_OTP'
+    ) {
+      return new AppApiError(
+        409,
+        rawCode,
+        body?.error ?? 'This order has already been completed and handed over.',
+        body,
+      );
+    }
+    if (
+      rawCode === 'PAYMENT_REQUIRED' ||
+      rawCode === 'ORDER_NOT_PAID' ||
+      rawCode === 'PAYMENT_NOT_CONFIRMED' ||
+      rawCode === 'UNPAID_ORDER'
+    ) {
+      return new AppApiError(
+        409,
+        rawCode,
+        body?.error ?? 'Payment is not confirmed as PAID. Completion is blocked.',
+        body,
+      );
+    }
+  }
+
+  if (status === 402) {
+    return new AppApiError(
+      402,
+      rawCode || 'PAYMENT_REQUIRED',
+      body?.error ?? body?.detail ?? 'Payment is not confirmed as PAID. Completion is blocked.',
+      body,
+    );
+  }
+
+  if (status === 404) {
+    return new AppApiError(
+      404,
+      rawCode || 'NOT_FOUND',
+      body?.error ?? body?.detail ?? 'No matching order was found for this OTP or pickup reference.',
+      body,
+    );
   }
 
   if (status === 422) {
+    if (rawCode === 'OTP_EXPIRED' || rawCode === 'EXPIRED_OTP') {
+      return new AppApiError(
+        422,
+        rawCode,
+        body?.error ?? 'This pickup OTP has expired. Ask the customer for a fresh pickup code.',
+        body,
+      );
+    }
+    if (
+      rawCode === 'OTP_ALREADY_USED' ||
+      rawCode === 'ALREADY_USED_OTP' ||
+      rawCode === 'ALREADY_COLLECTED' ||
+      rawCode === 'ORDER_ALREADY_COLLECTED' ||
+      rawCode === 'ALREADY_COMPLETED'
+    ) {
+      return new AppApiError(
+        422,
+        rawCode,
+        body?.error ?? 'This pickup OTP has already been used.',
+        body,
+      );
+    }
     if (rawCode === 'INVALID_OTP') {
       const remaining =
         typeof body?.attempts_remaining === 'number'
@@ -170,6 +287,13 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
   }
 
   if (status === 400) {
+    if (rawCode === 'MAX_ITEMS_EXCEEDED') {
+      const allowedLimit = extractMaxItemsLimit(body);
+      const message = allowedLimit
+        ? `Your order exceeds the maximum allowed ${allowedLimit} item${allowedLimit === 1 ? '' : 's'} per order. Please reduce your cart quantity and try again.`
+        : 'Your order exceeds the maximum allowed items per order. Please reduce your cart quantity and try again.';
+      return new AppApiError(400, rawCode, message, body);
+    }
     const firstFieldError = extractFirstFieldError(body?.errors ?? body?.details);
     return new AppApiError(
       400,

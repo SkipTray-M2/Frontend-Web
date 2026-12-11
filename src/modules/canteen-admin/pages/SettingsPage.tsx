@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   getCanteenSchedule,
   getCanteenTaxConfig,
+  patchCanteenSchedule,
   updateCanteenSchedule,
   updateCanteenTaxConfig,
 } from '../../../api/canteenAdminApi';
@@ -16,8 +17,9 @@ import {
   SkeletonRows,
   useToast,
 } from '../../../components/ui';
-import { getErrorMessage } from '../../../core/api';
+import { AppApiError, getErrorMessage } from '../../../core/api';
 import { useAuth } from '../../../core/auth';
+import { validateMaxItemsPerOrder } from '../../../core/utils/cartLimits';
 import { isValidGstin } from '../../../core/utils/validators';
 import type { CanteenScheduleDto, CanteenTaxConfigDto, SlotMode } from '../../../types/canteenAdmin';
 import { MissingCanteenNotice } from '../components/MissingCanteenNotice';
@@ -57,6 +59,8 @@ export function SettingsPage() {
   const [minNoticeMinutes, setMinNoticeMinutes] = useState('15');
   const [orderCutoffMinutes, setOrderCutoffMinutes] = useState('5');
   const [kitchenParallelism, setKitchenParallelism] = useState('4');
+  const [maxItemsPerOrder, setMaxItemsPerOrder] = useState('');
+  const [maxItemsFieldError, setMaxItemsFieldError] = useState<string | null>(null);
 
   const [taxInitial, setTaxInitial] = useState<CanteenTaxConfigDto | null>(null);
   const [taxLoading, setTaxLoading] = useState(true);
@@ -82,6 +86,12 @@ export function SettingsPage() {
     setMinNoticeMinutes(String(cfg.min_notice_minutes));
     setOrderCutoffMinutes(String(cfg.order_cutoff_minutes));
     setKitchenParallelism(String(cfg.kitchen_parallelism));
+    setMaxItemsPerOrder(
+      cfg.max_items_per_order !== null && cfg.max_items_per_order !== undefined
+        ? String(cfg.max_items_per_order)
+        : '',
+    );
+    setMaxItemsFieldError(null);
     setScheduleSaveError(null);
   }, []);
 
@@ -162,6 +172,7 @@ export function SettingsPage() {
   const handleSaveSchedule = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setScheduleSaveError(null);
+    setMaxItemsFieldError(null);
 
     if (!serviceStartTime || !serviceEndTime || serviceStartTime >= serviceEndTime) {
       setScheduleSaveError('Service start time must be earlier than end time.');
@@ -174,6 +185,7 @@ export function SettingsPage() {
     const minNotice = Number(minNoticeMinutes);
     const cutoff = Number(orderCutoffMinutes);
     const parallelism = Number(kitchenParallelism);
+    const maxItemsCheck = validateMaxItemsPerOrder(maxItemsPerOrder);
 
     if (!Number.isInteger(duration) || duration < 5 || duration > 180) {
       setScheduleSaveError('Slot duration must be a whole number between 5 and 180 minutes.');
@@ -203,25 +215,65 @@ export function SettingsPage() {
       setScheduleSaveError('Kitchen parallelism must be at least 1.');
       return;
     }
+    if (!maxItemsCheck.valid) {
+      setMaxItemsFieldError(maxItemsCheck.error);
+      setScheduleSaveError(maxItemsCheck.error);
+      return;
+    }
+
+    const fullPayload = {
+      is_lunch_enabled: isLunchEnabled,
+      is_sunday_closed: isSundayClosed,
+      slot_mode: slotMode,
+      service_start_time: serviceStartTime,
+      service_end_time: serviceEndTime,
+      slot_duration_minutes: duration,
+      custom_slots: customSlots,
+      disabled_slots: disabledSlots,
+      slot_capacities: scheduleInitial?.slot_capacities ?? {},
+      default_slot_capacity: capacity,
+      max_concurrent_orders: maxConcurrent,
+      min_notice_minutes: minNotice,
+      order_cutoff_minutes: cutoff,
+      kitchen_parallelism: parallelism,
+      max_items_per_order: maxItemsCheck.value,
+    };
+
+    const onlyMaxItemsChanged =
+      scheduleInitial !== null &&
+      scheduleInitial.is_lunch_enabled === isLunchEnabled &&
+      scheduleInitial.is_sunday_closed === isSundayClosed &&
+      scheduleInitial.slot_mode === slotMode &&
+      toHhMm(scheduleInitial.service_start_time, '11:00') === serviceStartTime &&
+      toHhMm(scheduleInitial.service_end_time, '15:00') === serviceEndTime &&
+      scheduleInitial.slot_duration_minutes === duration &&
+      JSON.stringify(scheduleInitial.custom_slots ?? []) === JSON.stringify(customSlots) &&
+      JSON.stringify(scheduleInitial.disabled_slots ?? []) === JSON.stringify(disabledSlots) &&
+      scheduleInitial.default_slot_capacity === capacity &&
+      scheduleInitial.max_concurrent_orders === maxConcurrent &&
+      scheduleInitial.min_notice_minutes === minNotice &&
+      scheduleInitial.order_cutoff_minutes === cutoff &&
+      scheduleInitial.kitchen_parallelism === parallelism &&
+      scheduleInitial.max_items_per_order !== maxItemsCheck.value;
 
     setScheduleSaving(true);
     try {
-      const updated = await updateCanteenSchedule(canteenId, {
-        is_lunch_enabled: isLunchEnabled,
-        is_sunday_closed: isSundayClosed,
-        slot_mode: slotMode,
-        service_start_time: serviceStartTime,
-        service_end_time: serviceEndTime,
-        slot_duration_minutes: duration,
-        custom_slots: customSlots,
-        disabled_slots: disabledSlots,
-        slot_capacities: scheduleInitial?.slot_capacities ?? {},
-        default_slot_capacity: capacity,
-        max_concurrent_orders: maxConcurrent,
-        min_notice_minutes: minNotice,
-        order_cutoff_minutes: cutoff,
-        kitchen_parallelism: parallelism,
-      });
+      let updated;
+      if (onlyMaxItemsChanged) {
+        try {
+          updated = await patchCanteenSchedule(canteenId, {
+            max_items_per_order: maxItemsCheck.value,
+          });
+        } catch (patchErr) {
+          if (patchErr instanceof AppApiError && patchErr.status === 405) {
+            updated = await updateCanteenSchedule(canteenId, fullPayload);
+          } else {
+            throw patchErr;
+          }
+        }
+      } else {
+        updated = await updateCanteenSchedule(canteenId, fullPayload);
+      }
       setScheduleInitial(updated);
       hydrateScheduleForm(updated);
       pushToast('Operating schedule updated.', 'success');
@@ -577,6 +629,52 @@ export function SettingsPage() {
                         onChange={(e) => setOrderCutoffMinutes(e.target.value)}
                         className="mt-1.5 h-9 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:outline-none"
                       />
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-start">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="sched-max-items"
+                          className="block text-sm font-medium text-slate-900"
+                        >
+                          Maximum Items Per Order
+                        </label>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Set the maximum total number of individual items a customer can place in
+                          one order.
+                        </p>
+                      </div>
+                      <div>
+                        <input
+                          id="sched-max-items"
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          step={1}
+                          placeholder="e.g. 5"
+                          value={maxItemsPerOrder}
+                          aria-invalid={Boolean(maxItemsFieldError)}
+                          aria-describedby="sched-max-items-error"
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            setMaxItemsPerOrder(nextVal);
+                            const check = validateMaxItemsPerOrder(nextVal);
+                            setMaxItemsFieldError(check.valid ? null : check.error);
+                          }}
+                          className={`h-9 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 tabular-nums focus:ring-2 focus:outline-none ${
+                            maxItemsFieldError
+                              ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                              : 'border-slate-300 focus:border-indigo-500 focus:ring-indigo-500/20'
+                          }`}
+                        />
+                        {maxItemsFieldError && (
+                          <p id="sched-max-items-error" className="mt-1.5 text-xs text-rose-600">
+                            {maxItemsFieldError}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </>

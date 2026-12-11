@@ -2,7 +2,14 @@ import { CheckSquare, RefreshCw, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { batchPrepareOrders, updateOrderStatus } from '../../../api/ordersApi';
-import { Button, EmptyState, ErrorBanner, Modal, useToast } from '../../../components/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorBanner,
+  Modal,
+  SkeletonKanbanCards,
+  useToast,
+} from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
 import type { OrderStatus } from '../../../types/enums';
 import type { KitchenOrderDto } from '../../../types/orders';
@@ -246,10 +253,7 @@ export function KitchenKanbanPage() {
 
               <div className="flex-1 space-y-2.5 p-2.5 xl:space-y-3 xl:p-3">
                 {loading && orders.length === 0 ? (
-                  <div className="space-y-3">
-                    <div className="h-36 animate-pulse rounded-xl bg-white/80" />
-                    <div className="h-36 animate-pulse rounded-xl bg-white/80" />
-                  </div>
+                  <SkeletonKanbanCards count={2} />
                 ) : columnOrders.length === 0 ? (
                   <div className="flex h-full min-h-48 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white/50 p-2 [&>div]:px-2 [&>div]:py-8">
                     <EmptyState

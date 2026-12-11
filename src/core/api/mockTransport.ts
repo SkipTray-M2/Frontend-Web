@@ -76,6 +76,7 @@ import {
 import { normalizeApiError } from './errors';
 import {
   getActiveTenantSlug,
+  notifyTenantInactive,
   notifyUnauthorized,
   type ApiTransport,
   type RequestOptions,
@@ -899,7 +900,7 @@ export function createMockTransport(): ApiTransport {
       if (path === '/api/v1/tenants/current/settings' && method === 'GET' && !session) {
         const reqSlug = options.tenantSlug ?? getActiveTenantSlug();
         const found = tenants.find((t) => t.slug === reqSlug) ?? tenants[0]!;
-        return { ...found.settings, slug: found.slug } as T;
+        return { ...found.settings, slug: found.slug, is_active: found.is_active } as T;
       }
 
       if (!session || session.access_token === 'mock-expired-token') {
@@ -989,6 +990,7 @@ export function createMockTransport(): ApiTransport {
       };
 
       const me = resolveMeProfile();
+      const meTenant = me.tenant_id ? tenants.find((t) => t.id === me.tenant_id) : undefined;
 
       if (path === '/api/v1/auth/refresh/' && method === 'POST') {
         if (!session) {
@@ -1001,6 +1003,7 @@ export function createMockTransport(): ApiTransport {
         return {
           ...me,
           phone_number: mockPhoneNumbers.get(me.id) ?? null,
+          ...(meTenant ? { tenant_name: meTenant.name, tenant_is_active: meTenant.is_active } : {}),
         } as T;
       }
 
@@ -1021,7 +1024,17 @@ export function createMockTransport(): ApiTransport {
         return {
           ...me,
           phone_number: nextPhone,
+          ...(meTenant ? { tenant_name: meTenant.name, tenant_is_active: meTenant.is_active } : {}),
         } as T;
+      }
+
+      if (me.role !== 'SUPER_ADMIN' && meTenant && !meTenant.is_active) {
+        const err = normalizeApiError(403, {
+          code: 'TENANT_INACTIVE',
+          error: `${meTenant.name} is currently inactive or suspended.`,
+        });
+        notifyTenantInactive(err.message);
+        throw err;
       }
 
       if (path === '/api/v1/accounts/complete-password-setup' && method === 'POST') {
@@ -1056,7 +1069,7 @@ export function createMockTransport(): ApiTransport {
           tenants.find((t) => t.slug === (options.tenantSlug ?? getActiveTenantSlug())) ??
           tenants[0]!;
         if (method === 'GET') {
-          return { ...tenant.settings, slug: tenant.slug } as T;
+          return { ...tenant.settings, slug: tenant.slug, is_active: tenant.is_active } as T;
         }
         if (method === 'PUT') {
           if (me.role !== 'UNI_ADMIN') {
@@ -1823,6 +1836,10 @@ export function createMockTransport(): ApiTransport {
             });
           }
 
+          const linkedIntent = paymentIntents.find((intent) => intent.order_id === readyOrder.id);
+          const resolvedPaymentStatus = linkedIntent?.status ?? 'PAID';
+          const resolvedPaymentProvider = linkedIntent?.provider ?? 'ZOHO_PAY';
+
           if (payload.preview_only) {
             const previewRes: VerifyPickupResponse = {
               order_id: readyOrder.id,
@@ -1833,6 +1850,9 @@ export function createMockTransport(): ApiTransport {
               pickup_time: readyOrder.pickup_time,
               customer_name: readyOrder.customer_name ?? null,
               items: readyOrder.items,
+              payment_status: resolvedPaymentStatus,
+              payment_provider: resolvedPaymentProvider,
+              payment_intent_id: linkedIntent?.id ?? null,
             };
             return previewRes as T;
           }
@@ -1847,6 +1867,9 @@ export function createMockTransport(): ApiTransport {
             pickup_time: readyOrder.pickup_time,
             customer_name: readyOrder.customer_name ?? null,
             items: readyOrder.items,
+            payment_status: resolvedPaymentStatus,
+            payment_provider: resolvedPaymentProvider,
+            payment_intent_id: linkedIntent?.id ?? null,
           };
           return res as T;
         }

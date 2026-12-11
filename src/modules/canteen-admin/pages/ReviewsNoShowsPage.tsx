@@ -29,6 +29,7 @@ import {
 import { getErrorMessage } from '../../../core/api';
 import { useAuth } from '../../../core/auth';
 import { formatAuditTimestamp } from '../../../core/utils/formatters';
+import { formatEstimatedPrepMinutes } from '../../staff/utils/orderEta';
 import type { CanteenReviewDto } from '../../../types/canteenAdmin';
 import type { KitchenOrderDto } from '../../../types/orders';
 import { MissingCanteenNotice } from '../components/MissingCanteenNotice';
@@ -211,12 +212,20 @@ export function ReviewsNoShowsPage() {
     },
     {
       key: 'ready_by',
-      header: 'Target Ready Time',
-      render: (order) => (
-        <span className="font-mono text-xs text-slate-600">
-          {formatAuditTimestamp(order.target_ready_by_time)}
-        </span>
-      ),
+      header: 'Estimated Ready Time',
+      render: (order) => {
+        const prepLabel = formatEstimatedPrepMinutes(order.estimated_prep_minutes, true);
+        return (
+          <div>
+            <span className="font-mono text-xs text-slate-600">
+              {formatAuditTimestamp(order.estimated_ready_at ?? order.target_ready_by_time)}
+            </span>
+            {prepLabel && (
+              <p className="text-[11px] text-slate-500 tabular-nums">Prep: {prepLabel}</p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'eligibility',

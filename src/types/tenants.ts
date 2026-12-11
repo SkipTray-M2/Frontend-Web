@@ -5,6 +5,8 @@ export interface TenantSettingsDto {
   secondary_color?: string | null;
   timezone: string;
   slug?: string;
+  is_active?: boolean | null;
+  tenant_is_active?: boolean | null;
 }
 
 export interface TenantDto {

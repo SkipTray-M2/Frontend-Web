@@ -3,14 +3,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { completePasswordSetup } from '../api/accountsApi';
 import { SkipTrayLogo } from '../components/graphics';
-import { Button, Card, CardBody, ErrorBanner, useToast } from '../components/ui';
+import { Button, Card, CardBody, ErrorBanner, PortalShellSkeleton, useToast } from '../components/ui';
 import { getErrorMessage } from '../core/api';
 import { getHomePathForRole, useAuth } from '../core/auth';
 import { useTenant } from '../core/tenant';
 
 export function SetupPasswordPage() {
   const { status, profile, refreshProfile, signOut } = useAuth();
-  const { settings, isCampusBranded } = useTenant();
+  const { settings, tenantStatus, isCampusBranded } = useTenant();
   const { pushToast } = useToast();
   const navigate = useNavigate();
 
@@ -21,18 +21,22 @@ export function SetupPasswordPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (status === 'tenant_inactive' || (profile?.role !== 'SUPER_ADMIN' && tenantStatus === 'inactive')) {
+      navigate('/inactive-tenant', { replace: true });
+      return;
+    }
     if (status === 'authenticated' && profile && !profile.must_change_password) {
       const target = getHomePathForRole(profile.role) ?? '/403';
       navigate(target, { replace: true });
     }
-  }, [status, profile, navigate]);
+  }, [status, profile, tenantStatus, navigate]);
 
-  if (status === 'loading') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--color-primary)] border-t-transparent" />
-      </div>
-    );
+  if (status === 'loading' || (status === 'authenticated' && profile?.role !== 'SUPER_ADMIN' && tenantStatus === 'loading')) {
+    return <PortalShellSkeleton message="Checking account security status..." />;
+  }
+
+  if (status === 'tenant_inactive' || (profile?.role !== 'SUPER_ADMIN' && tenantStatus === 'inactive')) {
+    return <Navigate to="/inactive-tenant" replace />;
   }
 
   if (status === 'unauthenticated' || !profile) {
