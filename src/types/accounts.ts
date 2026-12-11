@@ -5,12 +5,17 @@ export interface MeProfileDto {
   id: string;
   name: string;
   email?: string;
+  phone_number?: string | null;
   role: UserRole;
   tenant_id: string | null;
   tenant_slug?: string | null;
   canteen_id: string | null;
   must_change_password: boolean;
   avatar_url: string | null;
+}
+
+export interface UpdateMeRequest {
+  phone_number: string | null;
 }
 
 export interface UniAdminDto {

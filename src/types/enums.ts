@@ -3,8 +3,10 @@ export type UserRole =
   | 'UNI_ADMIN'
   | 'CANTEEN_ADMIN'
   | 'STAFF'
+  | 'KITCHEN_STAFF'
   | 'STUDENT'
-  | 'TEACHER';
+  | 'TEACHER'
+  | 'GUEST';
 
 export type OrderStatus =
   | 'PLACED'

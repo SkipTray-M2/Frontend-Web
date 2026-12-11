@@ -1,10 +1,13 @@
-import { Check, Clock, Flame, QrCode, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Flame, QrCode, XCircle } from 'lucide-react';
+import { isVerifiedPaidStatus } from '../../../api/payments';
 import { Button } from '../../../components/ui';
 import type { OrderStatus } from '../../../types/enums';
 import type { KitchenOrderDto } from '../../../types/orders';
+import type { PaymentIntentStatus } from '../../../types/payments';
 
 interface OrderTicketCardProps {
   order: KitchenOrderDto;
+  paymentStatus?: PaymentIntentStatus | null;
   nowMs: number;
   highlighted: boolean;
   selected: boolean;
@@ -49,6 +52,7 @@ function formatReadyCountdown(targetIso: string, nowMs: number): {
 
 export function OrderTicketCard({
   order,
+  paymentStatus,
   nowMs,
   highlighted,
   selected,
@@ -60,16 +64,16 @@ export function OrderTicketCard({
 }: OrderTicketCardProps) {
   const countdown = formatReadyCountdown(order.target_ready_by_time, nowMs);
   const canBatchSelect = order.status === 'ACCEPTED';
+  const isPaid = isVerifiedPaidStatus(paymentStatus);
 
   return (
     <article
-      className={`min-w-0 rounded-xl border bg-white p-3 shadow-xs transition-all xl:p-3.5 ${
-        highlighted
-          ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-400'
-          : selected
-            ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary-soft)]'
-            : 'border-slate-200'
-      }`}
+      className={`min-w-0 rounded-xl border bg-white p-3 shadow-xs transition-all xl:p-3.5 ${highlighted
+        ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-400'
+        : selected
+          ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary-soft)]'
+          : 'border-slate-200'
+        }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -89,20 +93,27 @@ export function OrderTicketCard({
         </div>
 
         <span
-          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase ${
-            order.is_takeaway
-              ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
-              : 'bg-slate-800 text-white'
-          }`}
+          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase ${order.is_takeaway
+            ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
+            : 'bg-slate-800 text-white'
+            }`}
         >
           {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
         </span>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">
-          {order.pickup_time}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {isPaid && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>PAID</span>
+            </span>
+          )}
+          <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">
+            {order.pickup_time}
+          </span>
+        </div>
         {order.status !== 'READY' && (
           <span
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono font-semibold tabular-nums ${countdown.toneClass}`}
@@ -125,14 +136,12 @@ export function OrderTicketCard({
                 <span
                   title={isVeg ? 'Veg' : 'Non-Veg'}
                   aria-label={isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
-                  className={`mt-1 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border ${
-                    isVeg ? 'border-emerald-600' : 'border-rose-600'
-                  }`}
+                  className={`mt-1 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border ${isVeg ? 'border-emerald-600' : 'border-rose-600'
+                    }`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isVeg ? 'bg-emerald-600' : 'bg-rose-600'
-                    }`}
+                    className={`h-1.5 w-1.5 rounded-full ${isVeg ? 'bg-emerald-600' : 'bg-rose-600'
+                      }`}
                   />
                 </span>
                 <div className="min-w-0">

@@ -126,6 +126,15 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
         body,
       );
     }
+    if (rawCode === 'AMBIGUOUS_OTP') {
+      return new AppApiError(
+        409,
+        rawCode,
+        body?.error ??
+          'Multiple ready orders match this OTP. Select the specific order from Ready at Counter or scan its QR code.',
+        body,
+      );
+    }
   }
 
   if (status === 422) {
@@ -137,7 +146,7 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       return new AppApiError(
         422,
         rawCode,
-        `Invalid pickup OTP or QR token.${remaining}`,
+        body?.error ? `${body.error}${remaining}` : `Invalid pickup OTP or QR token.${remaining}`,
         body,
       );
     }
@@ -154,8 +163,8 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       423,
       rawCode || 'OTP_LOCKED',
       body?.error ??
-        body?.detail ??
-        'Pickup verification is locked after maximum failed OTP attempts.',
+      body?.detail ??
+      'Pickup verification is locked after maximum failed OTP attempts.',
       body,
     );
   }
@@ -191,7 +200,9 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
   return new AppApiError(
     status,
     rawCode || 'SERVER_ERROR',
-    body?.error ?? body?.detail ?? 'Unable to reach the SkipTray platform API. Please try again.',
+    body?.error ??
+      body?.detail ??
+      `Server error (HTTP ${status}) returned by the SkipTray API. Please try again.`,
     body,
   );
 }

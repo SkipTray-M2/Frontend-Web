@@ -16,6 +16,7 @@ export interface KitchenOrderDto {
   canteen_id: string;
   order_number: number;
   status: OrderStatus;
+  payment_intent_id?: string | null;
   pickup_time: string;
   target_ready_by_time: string;
   is_takeaway: boolean;
@@ -72,16 +73,19 @@ export interface VerifyPickupRequest {
   otp?: string;
   otp_code?: string;
   qr_token?: string;
+  preview_only?: boolean;
 }
 
 export interface VerifyPickupResponse {
   order_id: string;
   order_number: number;
-  status: 'COLLECTED';
-  collected_at: string;
+  status: 'READY' | 'COLLECTED';
+  collected_at: string | null;
+  otp_used_at?: string | null;
   is_takeaway: boolean;
-  items: KitchenOrderItemDto[];
+  pickup_time?: string | null;
   customer_name?: string | null;
+  items: KitchenOrderItemDto[];
 }
 
 export interface OverrideCollectionRequest {

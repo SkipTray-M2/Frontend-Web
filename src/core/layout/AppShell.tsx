@@ -2,8 +2,8 @@ import {
   ArrowLeftRight,
   Boxes,
   ChefHat,
+  CreditCard,
   LayoutDashboard,
-  LogOut,
   Menu,
   MessageSquareWarning,
   Palette,
@@ -20,8 +20,8 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { AccountProfileFooter } from '../../components/AccountProfileFooter';
 import { SkipTrayLogo } from '../../components/graphics';
-import { Button, StatusPill } from '../../components/ui';
 import { useAuth } from '../../core/auth';
 import { useTenant } from '../../core/tenant';
 import { formatTenantDomain } from '../../core/utils/formatters';
@@ -39,6 +39,7 @@ const UNI_ADMIN_NAV: NavItem[] = [
   { to: '/uni-admin/canteens', label: 'Canteens', icon: Store },
   { to: '/uni-admin/branding', label: 'Branding & Regional', icon: Palette },
   { to: '/uni-admin/strikes', label: 'Strikes & Discipline', icon: ShieldAlert },
+  { to: '/uni-admin/payments', label: 'Payments Ledger', icon: CreditCard },
   { to: '/uni-admin/audit', label: 'Audit Logs', icon: ScrollText },
 ];
 
@@ -59,7 +60,7 @@ const CANTEEN_ADMIN_NAV: NavItem[] = [
 
 function getNavItems(role: UserRole | undefined, isStaffArea: boolean): NavItem[] {
   if (role === 'UNI_ADMIN') return UNI_ADMIN_NAV;
-  if (role === 'STAFF') return STAFF_NAV;
+  if (role === 'STAFF' || role === 'KITCHEN_STAFF') return STAFF_NAV;
   if (role === 'CANTEEN_ADMIN') return isStaffArea ? STAFF_NAV : CANTEEN_ADMIN_NAV;
   return [];
 }
@@ -69,7 +70,7 @@ function getRoleSubtitle(role: UserRole | undefined, isStaffArea: boolean): stri
   if (role === 'CANTEEN_ADMIN') {
     return isStaffArea ? 'Canteen Admin · Web Counter' : 'Canteen Admin';
   }
-  if (role === 'STAFF') return 'Kitchen & Counter';
+  if (role === 'STAFF' || role === 'KITCHEN_STAFF') return 'Kitchen & Counter';
   return 'Campus Portal';
 }
 
@@ -84,7 +85,7 @@ export function AppShell({
   children,
   maxWidthClass = 'max-w-7xl',
 }: AppShellProps) {
-  const { profile, signOut } = useAuth();
+  const { profile } = useAuth();
   const { settings, tenantSlug } = useTenant();
   const location = useLocation();
   const navigate = useNavigate();
@@ -95,11 +96,6 @@ export function AppShell({
   const navItems = getNavItems(profile?.role, isStaffArea);
   const subtitle = getRoleSubtitle(profile?.role, isStaffArea);
   const showCustomLogo = isSafeHttpUrl(settings.logo_url) && !logoError;
-
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/login', { replace: true });
-  };
 
   const brandHeader = showCustomLogo ? (
     <div className="flex min-w-0 items-center gap-2.5">
@@ -153,10 +149,9 @@ export function AppShell({
               end={end}
               onClick={() => setDrawerOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive
+                  ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`
               }
             >
@@ -192,31 +187,10 @@ export function AppShell({
         )}
       </div>
 
-      <div className="border-t border-slate-200 p-4">
-        <div className="mb-3 min-w-0 space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-sm font-medium text-slate-900">
-              {profile?.name ?? 'Operator'}
-            </p>
-            {profile?.role && (
-              <StatusPill
-                label={profile.role === 'UNI_ADMIN' ? 'UNI ADMIN' : profile.role.replace('_', ' ')}
-                tone={profile.role === 'CANTEEN_ADMIN' ? 'amber' : 'indigo'}
-              />
-            )}
-          </div>
-          <p className="truncate text-xs text-slate-500">{profile?.email ?? ''}</p>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void handleSignOut()}
-          icon={<LogOut className="h-3.5 w-3.5" aria-hidden="true" />}
-          className="w-full"
-        >
-          Sign Out
-        </Button>
-      </div>
+      <AccountProfileFooter
+        defaultName="Operator"
+        onAfterSignOut={() => navigate('/login', { replace: true })}
+      />
     </div>
   );
 

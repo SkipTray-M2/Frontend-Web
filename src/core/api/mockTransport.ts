@@ -1,4 +1,8 @@
 import type {
+  ListTenantPaymentIntentsResponse,
+  PaymentIntentStatusResponse,
+} from '../../api/payments';
+import type {
   CanteenAdminDto,
   ConsumerStrikeDto,
   MeProfileDto,
@@ -8,7 +12,13 @@ import type {
   ProvisionUniAdminResponse,
   ResetStrikesRequest,
   UniAdminDto,
+  UpdateMeRequest,
 } from '../../types/accounts';
+import type {
+  CanteenStaffDto,
+  ProvisionCanteenStaffRequest,
+  ProvisionCanteenStaffResponse,
+} from '../../types/canteenAdmin';
 import type {
   ProvisioningAuditLogDto,
   SecurityAuditLogDto,
@@ -36,6 +46,7 @@ import type {
   VerifyPickupResponse,
 } from '../../types/orders';
 import type { PlatformMetricsDto } from '../../types/platform';
+import type { PaymentIntentRecord } from '../../types/payments';
 import type {
   CreateTenantRequest,
   PatchSuperAdminTenantRequest,
@@ -47,7 +58,13 @@ import type {
 } from '../../types/tenants';
 import { getAuthAdapter } from '../auth/authAdapter';
 import { generateTempPassword } from '../utils/formatters';
-import { isValidHexColor, isValidIanaTimezone, isValidSlug } from '../utils/validators';
+import {
+  isValidHexColor,
+  isValidIanaTimezone,
+  isValidPhoneNumber,
+  isValidSlug,
+  normalizePhoneNumber,
+} from '../utils/validators';
 import { normalizeApiError } from './errors';
 import {
   getActiveTenantSlug,
@@ -72,6 +89,14 @@ function paginate<T>(items: T[], page = 1, pageSize = 10): PaginatedResponse<T> 
     previous: safePage > 1 ? `?page=${safePage - 1}` : null,
     results,
   };
+}
+
+function removeMatching<T>(items: T[], predicate: (item: T) => boolean): void {
+  for (let i = items.length - 1; i >= 0; i -= 1) {
+    if (predicate(items[i]!)) {
+      items.splice(i, 1);
+    }
+  }
 }
 
 export function createMockTransport(): ApiTransport {
@@ -397,6 +422,20 @@ export function createMockTransport(): ApiTransport {
   ];
 
   let newStaffMustChangePassword = true;
+  const mockPhoneNumbers = new Map<string, string | null>();
+
+  const staffAccounts: CanteenStaffDto[] = [
+    {
+      id: '55555555-5555-4555-8555-555555555551',
+      name: 'Karthik S',
+      email: 'staff@rvce.edu',
+      id_number: 'STF-101',
+      role: 'STAFF',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      must_change_password: false,
+    },
+  ];
 
   const canteenAdmins: CanteenAdminDto[] = [
     {
@@ -651,6 +690,129 @@ export function createMockTransport(): ApiTransport {
     },
   ];
 
+  const paymentIntents: (PaymentIntentRecord & { tenant_id: string })[] = [
+    {
+      id: 'pi_1004_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666661',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_1004',
+      amount_paise: 13500,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_1002_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666662',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_1002',
+      amount_paise: 14000,
+      currency: 'INR',
+      status: 'INITIATED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd2',
+      expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_1003_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666663',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_1003',
+      amount_paise: 18000,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd3',
+      expires_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_1001_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666661',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_1001',
+      amount_paise: 5500,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd4',
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_0999_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666664',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_0999',
+      amount_paise: 14000,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd5',
+      expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 14 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_failed_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666665',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_failed',
+      amount_paise: 9500,
+      currency: 'INR',
+      status: 'FAILED',
+      order_id: null,
+      expires_at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_expired_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666666',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_expired',
+      amount_paise: 6000,
+      currency: 'INR',
+      status: 'EXPIRED',
+      order_id: null,
+      expires_at: new Date(Date.now() - 40 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 55 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_other_tenant_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2',
+      canteen_name: 'Tech Park Cafe',
+      user_id: '99999999-9999-4999-8999-999999999991',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_pes_1',
+      amount_paise: 12000,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd2',
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 1 * 60 * 1000).toISOString(),
+    },
+  ];
+
   return {
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
       const method = options.method ?? 'GET';
@@ -752,8 +914,38 @@ export function createMockTransport(): ApiTransport {
 
       const me = resolveMeProfile();
 
+      if (path === '/api/v1/auth/refresh/' && method === 'POST') {
+        if (!session) {
+          throw normalizeApiError(401, { error: 'Session expired.' });
+        }
+        return { ok: true } as T;
+      }
+
       if (path === '/api/v1/accounts/me' && method === 'GET') {
-        return me as T;
+        return {
+          ...me,
+          phone_number: mockPhoneNumbers.get(me.id) ?? null,
+        } as T;
+      }
+
+      if (path === '/api/v1/accounts/me' && method === 'PATCH') {
+        const payload = (options.body ?? {}) as Partial<UpdateMeRequest>;
+        const rawPhone = payload.phone_number;
+        let nextPhone: string | null = null;
+        if (typeof rawPhone === 'string' && rawPhone.trim() !== '') {
+          if (!isValidPhoneNumber(rawPhone)) {
+            throw normalizeApiError(400, {
+              code: 'INVALID_PHONE_NUMBER',
+              error: 'Enter a valid phone number in international format (e.g. +919876543210).',
+            });
+          }
+          nextPhone = normalizePhoneNumber(rawPhone);
+        }
+        mockPhoneNumbers.set(me.id, nextPhone);
+        return {
+          ...me,
+          phone_number: nextPhone,
+        } as T;
       }
 
       if (path === '/api/v1/accounts/complete-password-setup' && method === 'POST') {
@@ -828,6 +1020,93 @@ export function createMockTransport(): ApiTransport {
         }
       }
 
+      // Tenant-scoped Payment Intent Endpoints (used by STAFF, CANTEEN_ADMIN, UNI_ADMIN)
+      if (
+        (me.role === 'STAFF' ||
+          me.role === 'KITCHEN_STAFF' ||
+          me.role === 'CANTEEN_ADMIN' ||
+          me.role === 'UNI_ADMIN') &&
+        (path === '/api/v1/payments/intents' || path === '/api/v1/payments/intents/') &&
+        method === 'GET'
+      ) {
+        const tenantId = me.tenant_id ?? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+        const statusFilter = String(query.status ?? '').trim().toUpperCase();
+        const canteenFilter = String(query.canteen_id ?? '').trim();
+        const qFilter = String(query.q ?? '').trim().toLowerCase();
+        const filtered = paymentIntents.filter((intent) => {
+          if (intent.tenant_id !== tenantId) return false;
+          if (statusFilter && intent.status !== statusFilter) return false;
+          if (canteenFilter && intent.canteen_id !== canteenFilter) return false;
+          if (
+            qFilter &&
+            !intent.id.toLowerCase().includes(qFilter) &&
+            !intent.provider_order_id.toLowerCase().includes(qFilter) &&
+            !(intent.transaction_reference_number ?? '').toLowerCase().includes(qFilter) &&
+            !(intent.order_id ?? '').toLowerCase().includes(qFilter) &&
+            !intent.canteen_name.toLowerCase().includes(qFilter)
+          ) {
+            return false;
+          }
+          return true;
+        });
+        const reqPageSize = Number(query.page_size ?? 50);
+        const pageData = paginate(filtered, Number(query.page ?? 1), reqPageSize);
+        const res: ListTenantPaymentIntentsResponse = {
+          results: pageData.results.map((item) => ({
+            id: item.id,
+            canteen_id: item.canteen_id,
+            canteen_name: item.canteen_name,
+            user_id: item.user_id,
+            provider: item.provider,
+            provider_order_id: item.provider_order_id,
+            transaction_reference_number: item.transaction_reference_number ?? null,
+            amount_paise: item.amount_paise,
+            subtotal_paise: item.subtotal_paise ?? null,
+            gst_rate_percent: item.gst_rate_percent ?? null,
+            gst_amount_paise: item.gst_amount_paise ?? null,
+            cgst_paise: item.cgst_paise ?? null,
+            sgst_paise: item.sgst_paise ?? null,
+            igst_paise: item.igst_paise ?? null,
+            is_tax_inclusive: item.is_tax_inclusive ?? null,
+            currency: item.currency,
+            status: item.status,
+            order_id: item.order_id,
+            expires_at: item.expires_at,
+            created_at: item.created_at,
+          })),
+          count: pageData.count,
+          next: pageData.next,
+          previous: pageData.previous,
+          page: pageData.page,
+          page_size: pageData.page_size,
+        };
+        return res as T;
+      }
+
+      const intentStatusMatch = /^\/api\/v1\/payments\/intents\/([^/]+)\/status$/.exec(path);
+      if (
+        (me.role === 'STAFF' ||
+          me.role === 'KITCHEN_STAFF' ||
+          me.role === 'CANTEEN_ADMIN' ||
+          me.role === 'UNI_ADMIN') &&
+        intentStatusMatch &&
+        method === 'GET'
+      ) {
+        const tenantId = me.tenant_id ?? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+        const found = paymentIntents.find(
+          (intent) => intent.id === intentStatusMatch[1] && intent.tenant_id === tenantId,
+        );
+        if (!found) {
+          throw normalizeApiError(404, { error: 'Payment intent not found.' });
+        }
+        const res: PaymentIntentStatusResponse = {
+          intent_id: found.id,
+          status: found.status,
+          order_id: found.order_id,
+        };
+        return res as T;
+      }
+
       // UNI_ADMIN Governance Endpoints
       if (me.role === 'UNI_ADMIN') {
         const tenant = tenants.find((t) => t.id === me.tenant_id) ?? tenants[0]!;
@@ -889,6 +1168,14 @@ export function createMockTransport(): ApiTransport {
               canteenAdmins.splice(i, 1);
             }
           }
+          removeMatching(staffAccounts, (staff) => {
+            if (staff.canteen_id === target.id) {
+              cascadeDeletedIds.add(staff.id);
+              return true;
+            }
+            return false;
+          });
+          removeMatching(paymentIntents, (intent) => intent.canteen_id === target.id);
           for (const log of provisioningLogs) {
             if (log.canteen_id === target.id) {
               log.canteen_id = null;
@@ -1179,32 +1466,58 @@ export function createMockTransport(): ApiTransport {
 
         if (path === '/api/v1/orders/verify-pickup' && method === 'POST') {
           const payload = options.body as VerifyPickupRequest;
-          const readyOrder =
-            (payload.order_id
-              ? kitchenOrders.find((o) => o.id === payload.order_id)
-              : kitchenOrders.find((o) => o.status === 'READY')) ?? kitchenOrders[0];
+          const submittedOtp = (payload.otp_code ?? payload.otp ?? '').trim();
+          const readyOrder = payload.order_id
+            ? kitchenOrders.find((o) => o.id === payload.order_id)
+            : kitchenOrders.find((o) => o.status === 'READY');
 
           if (!readyOrder) {
             throw normalizeApiError(404, { error: 'No READY order found to verify.' });
+          }
+          if (readyOrder.status !== 'READY') {
+            throw normalizeApiError(409, {
+              code: 'INVALID_ORDER_STATUS',
+              error: `Order must be READY for pickup verification (current: ${readyOrder.status}).`,
+            });
           }
           if (readyOrder.otp_locked) {
             throw normalizeApiError(423, { code: 'OTP_LOCKED' });
           }
 
-          const validOtp = payload.otp === '123456';
+          const validOtp = submittedOtp === '123456';
           const validQr = Boolean(payload.qr_token && payload.qr_token.startsWith('SKIPTRAY-'));
 
           if (!validOtp && !validQr) {
-            const nextRemaining = Math.max(0, (readyOrder.otp_attempts_remaining ?? 5) - 1);
-            readyOrder.otp_attempts_remaining = nextRemaining;
-            if (nextRemaining === 0) {
-              readyOrder.otp_locked = true;
-              throw normalizeApiError(423, { code: 'OTP_LOCKED' });
+            if (payload.order_id) {
+              const nextRemaining = Math.max(0, (readyOrder.otp_attempts_remaining ?? 5) - 1);
+              readyOrder.otp_attempts_remaining = nextRemaining;
+              if (nextRemaining === 0) {
+                readyOrder.otp_locked = true;
+                throw normalizeApiError(423, { code: 'OTP_LOCKED' });
+              }
+              throw normalizeApiError(422, {
+                code: 'INVALID_OTP',
+                attempts_remaining: nextRemaining,
+              });
             }
             throw normalizeApiError(422, {
               code: 'INVALID_OTP',
-              attempts_remaining: nextRemaining,
+              error: 'No ready order matched this 6-digit OTP.',
             });
+          }
+
+          if (payload.preview_only) {
+            const previewRes: VerifyPickupResponse = {
+              order_id: readyOrder.id,
+              order_number: readyOrder.order_number,
+              status: 'READY',
+              collected_at: null,
+              is_takeaway: readyOrder.is_takeaway,
+              pickup_time: readyOrder.pickup_time,
+              customer_name: readyOrder.customer_name ?? null,
+              items: readyOrder.items,
+            };
+            return previewRes as T;
           }
 
           readyOrder.status = 'COLLECTED';
@@ -1214,6 +1527,8 @@ export function createMockTransport(): ApiTransport {
             status: 'COLLECTED',
             collected_at: new Date().toISOString(),
             is_takeaway: readyOrder.is_takeaway,
+            pickup_time: readyOrder.pickup_time,
+            customer_name: readyOrder.customer_name ?? null,
             items: readyOrder.items,
           };
           return res as T;
@@ -1259,6 +1574,42 @@ export function createMockTransport(): ApiTransport {
 
         if (path === '/api/v1/canteens/items' && method === 'GET') {
           return menuItems.filter((m) => m.canteen_id === canteenId) as T;
+        }
+
+        if (path === '/api/v1/accounts/staff' && method === 'GET') {
+          if (me.role !== 'CANTEEN_ADMIN') {
+            throw normalizeApiError(403, { error: 'Only Canteen Admins can manage staff logins.' });
+          }
+          return staffAccounts.filter((s) => s.canteen_id === canteenId) as T;
+        }
+
+        if (path === '/api/v1/accounts/provision-staff' && method === 'POST') {
+          if (me.role !== 'CANTEEN_ADMIN') {
+            throw normalizeApiError(403, { error: 'Only Canteen Admins can create staff logins.' });
+          }
+          const payload = options.body as ProvisionCanteenStaffRequest;
+          const normalizedEmail = payload.email.trim().toLowerCase();
+          if (staffAccounts.some((s) => (s.email ?? '').toLowerCase() === normalizedEmail)) {
+            throw normalizeApiError(409, { code: 'EMAIL_EXISTS' });
+          }
+          const id = crypto.randomUUID();
+          const tenantId = me.tenant_id ?? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+          const newRecord: CanteenStaffDto = {
+            id,
+            name: payload.name.trim(),
+            email: normalizedEmail,
+            id_number: payload.id_number?.trim() || null,
+            role: 'STAFF',
+            tenant_id: tenantId,
+            canteen_id: canteenId,
+            must_change_password: true,
+          };
+          staffAccounts.unshift(newRecord);
+          const res: ProvisionCanteenStaffResponse = {
+            ...newRecord,
+            email: normalizedEmail,
+          };
+          return res as T;
         }
 
         const specialMatch = /^\/api\/v1\/canteens\/items\/([^/]+)\/special$/.exec(path);
@@ -1458,17 +1809,59 @@ export function createMockTransport(): ApiTransport {
         return res as T;
       }
 
-      const deleteMatch = /^\/api\/v1\/tenants\/([^/]+)$/.exec(path);
+      const deleteMatch = /^\/api\/v1\/tenants\/([^/]+)\/?$/.exec(path);
       if (deleteMatch && method === 'DELETE') {
-        const idx = tenants.findIndex((t) => t.id === deleteMatch[1]);
+        const tenantId = deleteMatch[1]!;
+        const idx = tenants.findIndex((t) => t.id === tenantId);
         if (idx === -1) throw normalizeApiError(404, { error: 'Tenant not found.' });
+
         const tenant = tenants[idx]!;
-        if (tenant.active_orders_count > 0) {
+        const tenantCanteens = canteens.filter((c) => c.tenant_id === tenantId);
+        const tenantCanteenIds = new Set(tenantCanteens.map((c) => c.id));
+        const activeKitchenOrdersCount = kitchenOrders.filter(
+          (o) =>
+            tenantCanteenIds.has(o.canteen_id) &&
+            (o.status === 'PLACED' ||
+              o.status === 'ACCEPTED' ||
+              o.status === 'PREPARING' ||
+              o.status === 'READY'),
+        ).length;
+        const canteenActiveOrdersCount = tenantCanteens.reduce(
+          (sum, c) => sum + c.active_orders_count,
+          0,
+        );
+        const activeOrdersCount = Math.max(
+          tenant.active_orders_count,
+          canteenActiveOrdersCount,
+          activeKitchenOrdersCount,
+        );
+
+        if (activeOrdersCount > 0) {
           throw normalizeApiError(409, {
             code: 'ACTIVE_ORDERS_EXIST',
-            active_orders_count: tenant.active_orders_count,
+            error: 'Cannot delete tenant because active orders exist.',
+            active_orders_count: activeOrdersCount,
           });
         }
+
+        removeMatching(uniAdmins, (admin) => admin.tenant_id === tenantId);
+        removeMatching(
+          canteenAdmins,
+          (admin) => admin.tenant_id === tenantId || tenantCanteenIds.has(admin.canteen_id),
+        );
+        removeMatching(
+          staffAccounts,
+          (staff) =>
+            staff.tenant_id === tenantId ||
+            Boolean(staff.canteen_id && tenantCanteenIds.has(staff.canteen_id)),
+        );
+        removeMatching(canteens, (canteen) => canteen.tenant_id === tenantId);
+        removeMatching(kitchenOrders, (order) => tenantCanteenIds.has(order.canteen_id));
+        removeMatching(menuItems, (item) => tenantCanteenIds.has(item.canteen_id));
+        removeMatching(
+          paymentIntents,
+          (intent) => intent.tenant_id === tenantId || tenantCanteenIds.has(intent.canteen_id),
+        );
         tenants.splice(idx, 1);
         return undefined as T;
       }

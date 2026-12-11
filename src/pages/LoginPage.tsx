@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react';
+import { Eye, EyeOff, Lock } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SkipTrayLogo } from '../components/graphics';
@@ -27,7 +27,7 @@ const DEMO_ACCOUNTS = [
 ] as const;
 
 export function LoginPage() {
-  const { status, profile, errorMessage, signIn, resetForbiddenState } = useAuth();
+  const { status, profile, errorMessage, signIn } = useAuth();
   const { settings, tenantSlug, isCampusBranded } = useTenant();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -35,14 +35,15 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (status === 'forbidden') {
-      resetForbiddenState();
+      navigate('/403', { replace: true });
     }
-  }, [status, resetForbiddenState]);
+  }, [status, navigate]);
 
   useEffect(() => {
     if (status === 'authenticated' && profile) {
@@ -148,16 +149,30 @@ export function LoginPage() {
                 <label htmlFor="login-password" className="block text-xs font-medium text-slate-700">
                   Password
                 </label>
-                <input
-                  id="login-password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="mt-1.5 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-soft)] focus:outline-none"
-                />
+                <div className="relative mt-1.5">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="h-10 w-full rounded-lg border border-slate-300 bg-white pr-10 pl-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[var(--color-primary)] focus:ring-2 focus:ring-[var(--color-primary-soft)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <Button

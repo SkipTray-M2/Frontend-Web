@@ -57,6 +57,7 @@ export function verifyPickup(payload: VerifyPickupRequest): Promise<VerifyPickup
     ...(payload.order_id ? { order_id: payload.order_id } : {}),
     ...(payload.otp_code ?? payload.otp ? { otp_code: payload.otp_code ?? payload.otp } : {}),
     ...(payload.qr_token ? { qr_token: payload.qr_token } : {}),
+    ...(payload.preview_only !== undefined ? { preview_only: payload.preview_only } : {}),
   };
   return apiRequest<VerifyPickupResponse>('/api/v1/orders/verify-pickup', {
     method: 'POST',

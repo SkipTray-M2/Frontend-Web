@@ -15,10 +15,10 @@ export function ProtectedRoute({
   allowPendingPasswordSetup = false,
   children,
 }: ProtectedRouteProps) {
-  const { status, profile, errorMessage, retryVerification } = useAuth();
+  const { status, isHydratingAuth, profile, errorMessage, retryVerification } = useAuth();
   const location = useLocation();
 
-  if (status === 'loading') {
+  if (isHydratingAuth || status === 'loading') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
         <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
