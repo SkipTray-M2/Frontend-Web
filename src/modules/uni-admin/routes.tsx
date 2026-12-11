@@ -4,6 +4,7 @@ import { AppShell } from '../../core/layout/AppShell';
 import { NotFoundPage } from '../../pages/NotFoundPage';
 import { BrandingPage } from './pages/BrandingPage';
 import { CanteensPage } from './pages/CanteensPage';
+import { PaymentsPage } from './pages/PaymentsPage';
 import { StrikesPage } from './pages/StrikesPage';
 import { UniAuditPage } from './pages/UniAuditPage';
 
@@ -16,6 +17,7 @@ export function UniAdminRoutes() {
           <Route path="canteens" element={<CanteensPage />} />
           <Route path="branding" element={<BrandingPage />} />
           <Route path="strikes" element={<StrikesPage />} />
+          <Route path="payments" element={<PaymentsPage />} />
           <Route path="audit" element={<UniAuditPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

@@ -18,6 +18,7 @@ export interface ApiTransport {
 }
 
 let unauthorizedHandler: (() => void) | null = null;
+let tenantInactiveHandler: ((message?: string) => void) | null = null;
 let activeTenantSlug: string | null = null;
 
 export function setActiveTenantSlug(slug: string | null): void {
@@ -34,6 +35,14 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 
 export function notifyUnauthorized(): void {
   unauthorizedHandler?.();
+}
+
+export function setTenantInactiveHandler(handler: ((message?: string) => void) | null): void {
+  tenantInactiveHandler = handler;
+}
+
+export function notifyTenantInactive(message?: string): void {
+  tenantInactiveHandler?.(message);
 }
 
 let cachedTransportPromise: Promise<ApiTransport> | null = null;

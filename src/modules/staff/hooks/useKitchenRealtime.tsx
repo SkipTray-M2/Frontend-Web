@@ -15,6 +15,12 @@ import { getSupabaseClient } from '../../../core/supabase/client';
 import type { OrderStatus } from '../../../types/enums';
 import type { KitchenOrderDto } from '../../../types/orders';
 
+function isOrderPaymentConfirmed(order: KitchenOrderDto): boolean {
+  if (!order.payment_status) return true;
+  const normalized = order.payment_status.toUpperCase();
+  return normalized === 'CONFIRMED' || normalized === 'PAID';
+}
+
 function playKitchenBellChime(): void {
   try {
     const AudioCtx =
@@ -110,18 +116,19 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
       setError(null);
       try {
         const data = await getKitchenQueue();
+        const confirmedOrders = data.orders.filter(isOrderPaymentConfirmed);
         const incomingPlacedIds: string[] = [];
 
         if (knownOrderIdsRef.current.size > 0) {
-          for (const order of data.orders) {
+          for (const order of confirmedOrders) {
             if (!knownOrderIdsRef.current.has(order.id) && order.status === 'PLACED') {
               incomingPlacedIds.push(order.id);
             }
           }
         }
-        knownOrderIdsRef.current = new Set(data.orders.map((o) => o.id));
+        knownOrderIdsRef.current = new Set(confirmedOrders.map((o) => o.id));
 
-        setOrders(data.orders);
+        setOrders(confirmedOrders);
         if (data.canteen_name) {
           setCanteenName(data.canteen_name);
         }
@@ -194,7 +201,7 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
   const applyOrderUpdate = useCallback((updated: KitchenOrderDto) => {
     setOrders((prev) => {
       const terminal: OrderStatus[] = ['COLLECTED', 'REJECTED', 'CANCELLED', 'NO_SHOW'];
-      if (terminal.includes(updated.status)) {
+      if (terminal.includes(updated.status) || !isOrderPaymentConfirmed(updated)) {
         return prev.filter((o) => o.id !== updated.id);
       }
       const exists = prev.some((o) => o.id === updated.id);

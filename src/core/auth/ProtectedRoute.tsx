@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { Button, ErrorBanner } from '../../components/ui';
+import { Button, ErrorBanner, PortalShellSkeleton } from '../../components/ui';
 import type { UserRole } from '../../types/enums';
+import { useTenant } from '../tenant';
 import { isSafeInternalRedirect } from '../utils/validators';
 import { useAuth } from './AuthContext';
 
@@ -16,17 +17,16 @@ export function ProtectedRoute({
   children,
 }: ProtectedRouteProps) {
   const { status, profile, errorMessage, retryVerification } = useAuth();
+  const { tenantStatus } = useTenant();
   const location = useLocation();
 
-  if (status === 'loading') {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-        <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center shadow-xs">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
-          <p className="mt-3 text-sm font-medium text-slate-700">Verifying operator session...</p>
-        </div>
-      </div>
-    );
+  const isCampusUser =
+    status === 'authenticated' &&
+    profile !== null &&
+    profile.role !== 'SUPER_ADMIN';
+
+  if (status === 'loading' || (isCampusUser && tenantStatus === 'loading')) {
+    return <PortalShellSkeleton message="Verifying operator session and university status..." />;
   }
 
   if (status === 'error') {
@@ -45,6 +45,14 @@ export function ProtectedRoute({
         </div>
       </div>
     );
+  }
+
+  if (
+    status === 'tenant_inactive' ||
+    (profile?.role !== 'SUPER_ADMIN' &&
+      (profile?.tenant_is_active === false || tenantStatus === 'inactive'))
+  ) {
+    return <Navigate to="/inactive-tenant" replace />;
   }
 
   if (status === 'forbidden') {

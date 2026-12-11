@@ -17,6 +17,7 @@ import type { PaginatedResponse } from '../types/common';
 export function getMe(signal?: AbortSignal): Promise<MeProfileDto> {
   return apiRequest<MeProfileDto>('/api/v1/accounts/me', {
     signal,
+    skipUnauthorizedRedirect: true,
   });
 }
 

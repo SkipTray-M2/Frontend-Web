@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { EmptyStateVariant } from '../graphics';
 import { EmptyState } from './EmptyState';
-import { SkeletonRows } from './SkeletonLoader';
+import { SkeletonTableBody } from './SkeletonLoader';
 import { useDelayedLoading } from './useDelayedLoading';
 
 export interface TableColumn<T> {
@@ -35,11 +35,9 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const showDelayedSkeleton = useDelayedLoading(loading && rows.length > 0, 300);
 
-  if ((loading && rows.length === 0) || showDelayedSkeleton) {
-    return <SkeletonRows rows={5} columns={columns.length} />;
-  }
+  const isLoadingView = (loading && rows.length === 0) || showDelayedSkeleton;
 
-  if (rows.length === 0) {
+  if (!isLoadingView && rows.length === 0) {
     return (
       <EmptyState
         variant={emptyVariant}
@@ -68,22 +66,26 @@ export function DataTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 bg-white">
-          {rows.map((row) => (
-            <tr key={rowKey(row)} className="hover:bg-slate-50/70">
-              {columns.map((col) => (
-                <td
-                  key={col.key}
-                  className={`px-5 py-3.5 align-middle text-slate-700 ${
-                    col.align === 'right' ? 'text-right' : 'text-left'
-                  } ${col.className ?? ''}`}
-                >
-                  {col.render(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
+        {isLoadingView ? (
+          <SkeletonTableBody rows={5} columns={columns.length} />
+        ) : (
+          <tbody className="divide-y divide-slate-200 bg-white">
+            {rows.map((row) => (
+              <tr key={rowKey(row)} className="hover:bg-slate-50/70">
+                {columns.map((col) => (
+                  <td
+                    key={col.key}
+                    className={`px-5 py-3.5 align-middle text-slate-700 ${
+                      col.align === 'right' ? 'text-right' : 'text-left'
+                    } ${col.className ?? ''}`}
+                  >
+                    {col.render(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        )}
       </table>
     </div>
   );

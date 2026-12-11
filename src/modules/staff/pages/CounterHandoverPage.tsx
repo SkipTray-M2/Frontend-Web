@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   Camera,
   CameraOff,
   CheckCircle2,
@@ -18,6 +19,7 @@ import {
   Card,
   CardBody,
   ErrorBanner,
+  SkeletonHandoverReadyList,
   StatusPill,
   useToast,
 } from '../../../components/ui';
@@ -34,7 +36,13 @@ export function CounterHandoverPage() {
   const selectedOrderId = searchParams.get('order_id') ?? '';
   const { profile } = useAuth();
   const { pushToast } = useToast();
-  const { orders, removeOrderFromQueue, refreshQueue } = useKitchenRealtime();
+  const {
+    orders,
+    loading: queueLoading,
+    error: queueError,
+    removeOrderFromQueue,
+    refreshQueue,
+  } = useKitchenRealtime();
 
   const readyOrders = useMemo(
     () => orders.filter((o) => o.status === 'READY'),
@@ -241,9 +249,13 @@ export function CounterHandoverPage() {
         </div>
 
         {selectedOrder && (
-          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
             <span className="font-semibold text-slate-900">
               Selected: Order #{selectedOrder.order_number}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
+              <BadgeCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+              PAID{selectedOrder.payment_provider ? ` · ${selectedOrder.payment_provider}` : ''}
             </span>
             <StatusPill
               label={selectedOrder.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
@@ -260,6 +272,14 @@ export function CounterHandoverPage() {
         )}
       </div>
 
+      {queueError && (
+        <ErrorBanner
+          title="Unable to Load Ready Queue"
+          message={queueError}
+          onRetry={() => void refreshQueue()}
+        />
+      )}
+
       {verifiedResult && (
         <Card className="border-emerald-300 bg-emerald-50">
           <CardBody className="flex flex-wrap items-center justify-between gap-4 p-6">
@@ -268,9 +288,18 @@ export function CounterHandoverPage() {
                 <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-emerald-950">
-                  Order #{verifiedResult.order_number} Collected!
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-xl font-bold text-emerald-950">
+                    Order #{verifiedResult.order_number} Collected!
+                  </h2>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                    <BadgeCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                    PAID
+                    {verifiedResult.payment_provider
+                      ? ` · ${verifiedResult.payment_provider}`
+                      : ''}
+                  </span>
+                </div>
                 <p className="mt-1 text-sm text-emerald-800">
                   Handover verified ({verifiedResult.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}).
                   {verifiedResult.items.length > 0 &&
@@ -419,9 +448,17 @@ export function CounterHandoverPage() {
 
         <Card className="lg:col-span-4">
           <CardBody className="space-y-4">
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-slate-900">6-Digit OTP Entry</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[var(--color-primary)]" aria-hidden="true" />
+                <h2 className="text-sm font-semibold text-slate-900">6-Digit OTP Entry</h2>
+              </div>
+              {selectedOrder && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  <BadgeCheck className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+                  PAID{selectedOrder.payment_provider ? ` · ${selectedOrder.payment_provider}` : ''}
+                </span>
+              )}
             </div>
 
             <form onSubmit={handleOtpSubmit} className="space-y-3">
@@ -474,7 +511,9 @@ export function CounterHandoverPage() {
               <StatusPill label={`${readyOrders.length}`} tone="emerald" />
             </div>
 
-            {readyOrders.length === 0 ? (
+            {queueLoading && orders.length === 0 ? (
+              <SkeletonHandoverReadyList count={3} />
+            ) : readyOrders.length === 0 ? (
               <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
                 No orders currently in READY state.
               </p>
@@ -493,13 +532,19 @@ export function CounterHandoverPage() {
                           : 'border-slate-200 bg-white hover:bg-slate-50'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-1.5">
                         <span className="font-bold text-slate-900 tabular-nums">
                           #{order.order_number}
                         </span>
-                        <span className="text-[11px] font-medium text-slate-600">
-                          {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            <BadgeCheck className="h-2.5 w-2.5 text-emerald-600" aria-hidden="true" />
+                            PAID
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-600">
+                            {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
+                          </span>
+                        </div>
                       </div>
                       <p className="mt-1 truncate text-xs text-slate-600">
                         {order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}

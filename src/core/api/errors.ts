@@ -1,5 +1,20 @@
 import type { ApiErrorEnvelope } from '../../types/common';
 
+export const TENANT_INACTIVE_ERROR_CODES = new Set([
+  'TENANT_INACTIVE',
+  'TENANT_SUSPENDED',
+  'TENANT_DISABLED',
+  'UNIVERSITY_SUSPENDED',
+]);
+
+export function isTenantInactiveError(error: unknown): error is AppApiError {
+  return (
+    error instanceof AppApiError &&
+    error.status === 403 &&
+    TENANT_INACTIVE_ERROR_CODES.has(error.code.toUpperCase())
+  );
+}
+
 export class AppApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -55,22 +70,26 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
       return new AppApiError(
         403,
         rawCode,
-        'Your Super Admin account requires a password rotation before accessing platform controls.',
+        'Your account requires a password update before accessing portal controls.',
         body,
       );
     }
-    if (rawCode === 'TENANT_SUSPENDED' || rawCode === 'TENANT_INACTIVE') {
+    if (TENANT_INACTIVE_ERROR_CODES.has(rawCode)) {
       return new AppApiError(
         403,
         rawCode,
-        'Target university is currently suspended. Activate the university before provisioning a University Admin.',
+        body?.error ??
+          body?.detail ??
+          'This university tenant account is currently inactive or suspended.',
         body,
       );
     }
     return new AppApiError(
       403,
       rawCode || 'FORBIDDEN',
-      'Platform access is restricted to authorized Super Admin operators.',
+      body?.error ??
+        body?.detail ??
+        'Access denied. You do not have permission to access this resource.',
       body,
     );
   }

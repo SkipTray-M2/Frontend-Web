@@ -1,4 +1,5 @@
 import type { OrderStatus } from './enums';
+import type { PaymentIntentStatus } from './payments';
 
 export interface KitchenOrderItemDto {
   id: string;
@@ -24,6 +25,10 @@ export interface KitchenOrderDto {
   otp_locked?: boolean;
   otp_attempts_remaining?: number;
   rejection_reason?: string | null;
+  payment_status?: PaymentIntentStatus | 'PAID' | string;
+  payment_provider?: string | null;
+  payment_intent_id?: string | null;
+  provider_order_id?: string | null;
 }
 
 export interface KitchenQueueResponse {
@@ -74,6 +79,9 @@ export interface VerifyPickupResponse {
   is_takeaway: boolean;
   items: KitchenOrderItemDto[];
   customer_name?: string | null;
+  payment_status?: PaymentIntentStatus | 'PAID' | string;
+  payment_provider?: string | null;
+  payment_intent_id?: string | null;
 }
 
 export interface OverrideCollectionRequest {

@@ -10,7 +10,12 @@ import {
 import { useLocation } from 'react-router-dom';
 import { getCurrentTenantSettings } from '../../api/tenantsApi';
 import type { TenantSettingsDto } from '../../types/tenants';
-import { setActiveTenantSlug } from '../api';
+import {
+  isTenantInactiveError,
+  setActiveTenantSlug,
+  setTenantInactiveHandler,
+} from '../api';
+import { getErrorMessage } from '../api/errors';
 import { useAuth } from '../auth';
 import { isValidHexColor, isValidSlug } from '../utils/validators';
 
@@ -97,10 +102,15 @@ function extractSubdomainSlug(hostname: string): string | null {
   return null;
 }
 
+export type TenantStatus = 'idle' | 'loading' | 'active' | 'inactive' | 'error';
+
 interface TenantContextValue {
   tenantSlug: string | null;
   settings: TenantSettingsDto;
   loading: boolean;
+  tenantStatus: TenantStatus;
+  tenantError: string | null;
+  inactiveMessage: string | null;
   isCampusBranded: boolean;
   applySettings: (next: TenantSettingsDto, slugOverride?: string | null) => void;
   refreshTenantSettings: () => Promise<void>;
@@ -110,12 +120,15 @@ const TenantContext = createContext<TenantContextValue | null>(null);
 
 export function TenantProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const { status, profile } = useAuth();
+  const { status, profile, tenantInactiveMessage } = useAuth();
 
   const subdomainSlug = useMemo(() => extractSubdomainSlug(window.location.hostname), []);
   const [tenantSlug, setTenantSlug] = useState<string | null>(() => subdomainSlug);
   const [settings, setSettings] = useState<TenantSettingsDto>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(false);
+  const [tenantStatus, setTenantStatus] = useState<TenantStatus>('idle');
+  const [tenantError, setTenantError] = useState<string | null>(null);
+  const [inactiveMessage, setInactiveMessage] = useState<string | null>(null);
 
   const isSuperAdminScope =
     profile?.role === 'SUPER_ADMIN' || location.pathname.startsWith('/super-admin');
@@ -152,9 +165,23 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     setActiveTenantSlug(subdomainSlug);
   }, [isSuperAdminScope, isCampusRole, profileTenantSlug, subdomainSlug]);
 
+  useEffect(() => {
+    setTenantInactiveHandler((message) => {
+      if (isSuperAdminScope) return;
+      setTenantStatus('inactive');
+      setInactiveMessage(
+        message ?? 'This university tenant account is currently inactive or suspended.',
+      );
+    });
+    return () => setTenantInactiveHandler(null);
+  }, [isSuperAdminScope]);
+
   const refreshTenantSettings = useCallback(async () => {
     if (isSuperAdminScope) {
       setSettings(DEFAULT_SETTINGS);
+      setTenantStatus('active');
+      setTenantError(null);
+      setInactiveMessage(null);
       applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
       return;
     }
@@ -163,10 +190,23 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    if (status === 'tenant_inactive') {
+      setTenantStatus('inactive');
+      setTenantError(null);
+      setInactiveMessage(
+        tenantInactiveMessage ??
+          'Your university tenant account is currently inactive or suspended.',
+      );
+      return;
+    }
+
     const slugForRequest = isCampusRole ? profileTenantSlug : subdomainSlug;
 
     if (!isCampusRole && !slugForRequest) {
       setSettings(DEFAULT_SETTINGS);
+      setTenantStatus('idle');
+      setTenantError(null);
+      setInactiveMessage(null);
       applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
       return;
     }
@@ -176,6 +216,8 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     }
 
     setLoading(true);
+    setTenantStatus('loading');
+    setTenantError(null);
     try {
       const result = await getCurrentTenantSettings(slugForRequest, {
         skipUnauthorizedRedirect: !isCampusRole,
@@ -191,16 +233,42 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         setTenantSlug(resolvedSlug);
         setActiveTenantSlug(resolvedSlug);
       }
-    } catch {
-      // Keep default branding if unauthenticated or endpoint unavailable pre-login
+      if (result.is_active === false || result.tenant_is_active === false) {
+        setTenantStatus('inactive');
+        setInactiveMessage(
+          'This university tenant account is currently inactive or suspended.',
+        );
+      } else {
+        setTenantStatus('active');
+        setInactiveMessage(null);
+      }
+    } catch (err) {
+      if (isTenantInactiveError(err)) {
+        setTenantStatus('inactive');
+        setInactiveMessage(err.message);
+        setTenantError(null);
+        return;
+      }
       if (!isCampusRole) {
         setSettings(DEFAULT_SETTINGS);
+        setTenantStatus('idle');
+        setTenantError(null);
         applyCssThemeVariables(DEFAULT_SETTINGS.primary_color, DEFAULT_SETTINGS.secondary_color);
+      } else {
+        setTenantStatus('error');
+        setTenantError(getErrorMessage(err, 'Failed to load university tenant settings.'));
       }
     } finally {
       setLoading(false);
     }
-  }, [isSuperAdminScope, isCampusRole, profileTenantSlug, status, subdomainSlug]);
+  }, [
+    isSuperAdminScope,
+    isCampusRole,
+    profileTenantSlug,
+    status,
+    subdomainSlug,
+    tenantInactiveMessage,
+  ]);
 
   useEffect(() => {
     void refreshTenantSettings();
@@ -236,6 +304,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         tenantSlug: isSuperAdminScope ? null : tenantSlug,
         settings: isSuperAdminScope ? DEFAULT_SETTINGS : settings,
         loading,
+        tenantStatus: isSuperAdminScope ? 'active' : tenantStatus,
+        tenantError: isSuperAdminScope ? null : tenantError,
+        inactiveMessage: isSuperAdminScope ? null : inactiveMessage,
         isCampusBranded,
         applySettings,
         refreshTenantSettings,

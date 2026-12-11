@@ -31,8 +31,9 @@ import type { PaginatedResponse } from '../../../types/common';
 import type { ProvisioningAuditAction, SecurityAuditActionType } from '../../../types/enums';
 import { AuditMetadataModal } from '../../super-admin/components/AuditMetadataModal';
 import { getProvisioningActionTone, getSecurityActionTone } from '../../super-admin/utils/auditBadge';
+import { PaymentsLedgerTab } from '../components/PaymentsLedgerTab';
 
-type UniAuditTab = 'provisioning' | 'strikes' | 'security';
+type UniAuditTab = 'provisioning' | 'strikes' | 'security' | 'payments';
 
 const PROVISIONING_ACTIONS: ProvisioningAuditAction[] = [
   'TENANT_SETTINGS_UPDATED',
@@ -72,7 +73,13 @@ export function UniAuditPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
   const activeTab: UniAuditTab =
-    rawTab === 'strikes' ? 'strikes' : rawTab === 'security' ? 'security' : 'provisioning';
+    rawTab === 'strikes'
+      ? 'strikes'
+      : rawTab === 'security'
+        ? 'security'
+        : rawTab === 'payments'
+          ? 'payments'
+          : 'provisioning';
 
   const [canteens, setCanteens] = useState<CanteenDto[]>([]);
   const [provAction, setProvAction] = useState<ProvisioningAuditAction | ''>('');
@@ -104,6 +111,7 @@ export function UniAuditPage() {
 
   const loadLogs = useCallback(
     async (signal?: AbortSignal) => {
+      if (activeTab === 'payments') return;
       setLoading(true);
       setError(null);
       try {
@@ -364,6 +372,7 @@ export function UniAuditPage() {
             { id: 'provisioning', label: 'Provisioning Events' },
             { id: 'strikes', label: 'Strike Audit' },
             { id: 'security', label: 'Pickup Security' },
+            { id: 'payments', label: 'Payments & Intents' },
           ] as const
         ).map((tab) => {
           const isActive = activeTab === tab.id;
@@ -384,11 +393,14 @@ export function UniAuditPage() {
         })}
       </div>
 
-      {error && (
+      {error && activeTab !== 'payments' && (
         <ErrorBanner title="Unable to Load Logs" message={error} onRetry={() => void loadLogs()} />
       )}
 
-      <Card>
+      {activeTab === 'payments' ? (
+        <PaymentsLedgerTab />
+      ) : (
+        <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
           {activeTab === 'provisioning' && (
             <SelectFilter
@@ -500,7 +512,8 @@ export function UniAuditPage() {
             onPageChange={setPage}
           />
         )}
-      </Card>
+        </Card>
+      )}
 
       <AuditMetadataModal
         open={Boolean(metadataTarget)}

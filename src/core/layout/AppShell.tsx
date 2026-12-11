@@ -1,5 +1,6 @@
 import {
   ChefHat,
+  CreditCard,
   LogOut,
   Menu,
   Palette,
@@ -32,6 +33,7 @@ const UNI_ADMIN_NAV: NavItem[] = [
   { to: '/uni-admin/canteens', label: 'Canteens', icon: Store },
   { to: '/uni-admin/branding', label: 'Branding & Regional', icon: Palette },
   { to: '/uni-admin/strikes', label: 'Strikes & Discipline', icon: ShieldAlert },
+  { to: '/uni-admin/payments', label: 'Payments & Intents', icon: CreditCard },
   { to: '/uni-admin/audit', label: 'Audit Logs', icon: ScrollText },
 ];
 

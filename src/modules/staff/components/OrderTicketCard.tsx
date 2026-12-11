@@ -1,4 +1,4 @@
-import { Check, Clock, Flame, QrCode, XCircle } from 'lucide-react';
+import { BadgeCheck, Check, Clock, Flame, QrCode, XCircle } from 'lucide-react';
 import { Button } from '../../../components/ui';
 import type { OrderStatus } from '../../../types/enums';
 import type { KitchenOrderDto } from '../../../types/orders';
@@ -88,15 +88,28 @@ export function OrderTicketCard({
           </span>
         </div>
 
-        <span
-          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase ${
-            order.is_takeaway
-              ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
-              : 'bg-slate-800 text-white'
-          }`}
-        >
-          {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <span
+            title={
+              order.payment_intent_id
+                ? `Payment Intent: ${order.payment_intent_id}`
+                : 'Verified Paid Order'
+            }
+            className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 whitespace-nowrap"
+          >
+            <BadgeCheck className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+            PAID{order.payment_provider ? ` · ${order.payment_provider}` : ''}
+          </span>
+          <span
+            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase ${
+              order.is_takeaway
+                ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
+                : 'bg-slate-800 text-white'
+            }`}
+          >
+            {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
+          </span>
+        </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">

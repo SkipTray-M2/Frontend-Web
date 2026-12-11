@@ -8,6 +8,8 @@ export interface MeProfileDto {
   role: UserRole;
   tenant_id: string | null;
   tenant_slug?: string | null;
+  tenant_name?: string | null;
+  tenant_is_active?: boolean | null;
   canteen_id: string | null;
   must_change_password: boolean;
   avatar_url: string | null;
