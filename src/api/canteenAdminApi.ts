@@ -7,6 +7,7 @@ import type {
   CreateInvProductRequest,
   InvProductDto,
   MarkNoShowResponse,
+  PatchCanteenScheduleRequest,
   ProvisionCanteenStaffRequest,
   ProvisionCanteenStaffResponse,
   ReplyReviewRequest,
@@ -105,6 +106,16 @@ export function updateCanteenSchedule(
 ): Promise<CanteenScheduleDto> {
   return apiRequest<CanteenScheduleDto>(`/api/v1/canteens/${canteenId}/schedule`, {
     method: 'PUT',
+    body: payload,
+  });
+}
+
+export function patchCanteenSchedule(
+  canteenId: string,
+  payload: PatchCanteenScheduleRequest,
+): Promise<CanteenScheduleDto> {
+  return apiRequest<CanteenScheduleDto>(`/api/v1/canteens/${canteenId}/schedule`, {
+    method: 'PATCH',
     body: payload,
   });
 }

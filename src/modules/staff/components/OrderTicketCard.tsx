@@ -2,6 +2,7 @@ import { BadgeCheck, Check, Clock, Flame, QrCode, XCircle } from 'lucide-react';
 import { Button } from '../../../components/ui';
 import type { OrderStatus } from '../../../types/enums';
 import type { KitchenOrderDto } from '../../../types/orders';
+import { formatEstimatedPrepMinutes, formatEstimatedReadyAt } from '../utils/orderEta';
 
 interface OrderTicketCardProps {
   order: KitchenOrderDto;
@@ -15,10 +16,11 @@ interface OrderTicketCardProps {
   onVerifyPickup: (orderId: string) => void;
 }
 
-function formatReadyCountdown(targetIso: string, nowMs: number): {
+function formatReadyCountdown(targetIso: string | null | undefined, nowMs: number): {
   label: string;
   toneClass: string;
-} {
+} | null {
+  if (!targetIso) return null;
   const targetMs = new Date(targetIso).getTime();
   if (Number.isNaN(targetMs)) {
     return { label: targetIso, toneClass: 'text-slate-600 bg-slate-100' };
@@ -58,7 +60,12 @@ export function OrderTicketCard({
   onRequestReject,
   onVerifyPickup,
 }: OrderTicketCardProps) {
-  const countdown = formatReadyCountdown(order.target_ready_by_time, nowMs);
+  const prepLabel = formatEstimatedPrepMinutes(order.estimated_prep_minutes, true);
+  const readyAtLabel = formatEstimatedReadyAt(order.estimated_ready_at);
+  const countdown = formatReadyCountdown(
+    order.estimated_ready_at ?? order.target_ready_by_time,
+    nowMs,
+  );
   const canBatchSelect = order.status === 'ACCEPTED';
 
   return (
@@ -116,7 +123,7 @@ export function OrderTicketCard({
         <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">
           {order.pickup_time}
         </span>
-        {order.status !== 'READY' && (
+        {order.status !== 'READY' && countdown && (
           <span
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono font-semibold tabular-nums ${countdown.toneClass}`}
           >
@@ -125,6 +132,17 @@ export function OrderTicketCard({
           </span>
         )}
       </div>
+
+      {(prepLabel !== null || readyAtLabel !== null) && (
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-100 bg-slate-50/80 px-2 py-1 text-[11px] text-slate-600 tabular-nums">
+          <span>
+            Prep: <strong className="text-slate-900">{prepLabel ?? '—'}</strong>
+          </span>
+          <span>
+            Ready: <strong className="text-slate-900">{readyAtLabel ?? '—'}</strong>
+          </span>
+        </div>
+      )}
 
       <ul className="mt-3 divide-y divide-slate-100 border-t border-b border-slate-100 py-1.5">
         {order.items.map((item) => {

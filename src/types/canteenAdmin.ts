@@ -89,9 +89,12 @@ export interface CanteenScheduleDto {
   min_notice_minutes: number;
   order_cutoff_minutes: number;
   kitchen_parallelism: number;
+  max_items_per_order?: number | null;
 }
 
 export type UpdateCanteenScheduleRequest = Omit<CanteenScheduleDto, 'canteen_id'>;
+
+export type PatchCanteenScheduleRequest = Partial<UpdateCanteenScheduleRequest>;
 
 export interface CanteenTaxConfigDto {
   id?: string;
