@@ -8,12 +8,14 @@ import {
   type ReactNode,
 } from 'react';
 import { getKitchenQueue } from '../../../api/ordersApi';
+import { getPaymentIntentStatus, listTenantPaymentIntents } from '../../../api/payments';
 import { getErrorMessage } from '../../../core/api';
 import { useAuth } from '../../../core/auth';
 import { isMockModeEnabled } from '../../../core/config/env';
 import { getSupabaseClient } from '../../../core/supabase/client';
 import type { OrderStatus } from '../../../types/enums';
 import type { KitchenOrderDto } from '../../../types/orders';
+import type { PaymentIntentRecord, PaymentIntentStatus } from '../../../types/payments';
 
 function playKitchenBellChime(): void {
   try {
@@ -50,8 +52,15 @@ function playKitchenBellChime(): void {
   }
 }
 
+export interface VerifiedOrderPaymentInfo {
+  intentId: string;
+  status: PaymentIntentStatus;
+  canteenId: string;
+}
+
 interface StaffQueueContextValue {
   orders: KitchenOrderDto[];
+  verifiedPaymentsByOrderId: Record<string, VerifiedOrderPaymentInfo>;
   canteenName: string;
   activeCount: number;
   estimatedWaitMinutes: number;
@@ -72,6 +81,9 @@ const StaffQueueContext = createContext<StaffQueueContextValue | null>(null);
 export function StaffQueueProvider({ children }: { children: ReactNode }) {
   const { profile } = useAuth();
   const [orders, setOrders] = useState<KitchenOrderDto[]>([]);
+  const [verifiedPaymentsByOrderId, setVerifiedPaymentsByOrderId] = useState<
+    Record<string, VerifiedOrderPaymentInfo>
+  >({});
   const [canteenName, setCanteenName] = useState('Assigned Canteen');
   const [estimatedWaitMinutes, setEstimatedWaitMinutes] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -80,6 +92,8 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
   const [soundEnabled, setSoundEnabled] = useState(true);
 
   const knownOrderIdsRef = useRef<Set<string>>(new Set());
+  const paymentSyncSeqRef = useRef(0);
+  const paymentAbortRef = useRef<AbortController | null>(null);
   const soundEnabledRef = useRef(soundEnabled);
   soundEnabledRef.current = soundEnabled;
 
@@ -101,6 +115,91 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
       });
     }, 5000);
   }, []);
+
+  const syncPaymentStatuses = useCallback(
+    async (queueOrders: KitchenOrderDto[], queueCanteenId: string) => {
+      paymentAbortRef.current?.abort();
+      const controller = new AbortController();
+      paymentAbortRef.current = controller;
+      const seq = ++paymentSyncSeqRef.current;
+
+      if (queueOrders.length === 0) {
+        setVerifiedPaymentsByOrderId({});
+        return;
+      }
+
+      const orderById = new Map(queueOrders.map((o) => [o.id, o]));
+
+      try {
+        const intentResponse = await listTenantPaymentIntents(
+          queueCanteenId ? { canteen_id: queueCanteenId } : undefined,
+          controller.signal,
+        );
+        if (controller.signal.aborted || seq !== paymentSyncSeqRef.current) return;
+
+        // Pick latest intent per order_id strictly matching the order's canteen_id.
+        const latestByOrder = new Map<string, PaymentIntentRecord>();
+        for (const intent of intentResponse.results) {
+          if (!intent.order_id) continue;
+          const matchedOrder = orderById.get(intent.order_id);
+          if (!matchedOrder || matchedOrder.canteen_id !== intent.canteen_id) {
+            continue;
+          }
+          const existing = latestByOrder.get(intent.order_id);
+          if (!existing || Date.parse(intent.created_at) >= Date.parse(existing.created_at)) {
+            latestByOrder.set(intent.order_id, intent);
+          }
+        }
+
+        const nextMap: Record<string, VerifiedOrderPaymentInfo> = {};
+        latestByOrder.forEach((intent, orderId) => {
+          nextMap[orderId] = {
+            intentId: intent.id,
+            status: intent.status,
+            canteenId: intent.canteen_id,
+          };
+        });
+
+        // For orders carrying payment_intent_id not found on the current page, verify via status endpoint.
+        const missingIntentOrders = queueOrders.filter(
+          (o) => !nextMap[o.id] && Boolean(o.payment_intent_id),
+        );
+        if (missingIntentOrders.length > 0) {
+          const uniqueIntentIds = Array.from(
+            new Set(missingIntentOrders.map((o) => o.payment_intent_id!).filter(Boolean)),
+          );
+          const checks = await Promise.allSettled(
+            uniqueIntentIds.map((intentId) => getPaymentIntentStatus(intentId, controller.signal)),
+          );
+          if (controller.signal.aborted || seq !== paymentSyncSeqRef.current) return;
+
+          for (const outcome of checks) {
+            if (outcome.status !== 'fulfilled') continue;
+            const res = outcome.value;
+            if (!res.order_id) continue;
+            const matchedOrder = orderById.get(res.order_id);
+            if (!matchedOrder) continue;
+            nextMap[res.order_id] = {
+              intentId: res.intent_id,
+              status: res.status,
+              canteenId: matchedOrder.canteen_id,
+            };
+          }
+        }
+
+        setVerifiedPaymentsByOrderId(nextMap);
+      } catch (err) {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        // Never allow stale cached or failed payment checks to show a false PAID badge.
+        if (seq === paymentSyncSeqRef.current) {
+          setVerifiedPaymentsByOrderId({});
+        }
+      }
+    },
+    [],
+  );
 
   const refreshQueue = useCallback(
     async (silent = false) => {
@@ -132,13 +231,16 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
         if (incomingPlacedIds.length > 0) {
           markOrdersHighlighted(incomingPlacedIds);
         }
+
+        await syncPaymentStatuses(data.orders, data.canteen_id || profile?.canteen_id || '');
       } catch (err) {
         setError(getErrorMessage(err, 'Failed to load live kitchen queue.'));
+        setVerifiedPaymentsByOrderId({});
       } finally {
         setLoading(false);
       }
     },
-    [markOrdersHighlighted],
+    [markOrdersHighlighted, profile?.canteen_id, syncPaymentStatuses],
   );
 
   useEffect(() => {
@@ -176,12 +278,25 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
             void refreshQueue(true);
           },
         )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'payment_intents',
+            filter: `canteen_id=eq.${canteenId}`,
+          },
+          () => {
+            void refreshQueue(true);
+          },
+        )
         .subscribe();
     } catch {
       // Fallback safely if realtime unavailable
     }
 
     return () => {
+      paymentAbortRef.current?.abort();
       if (channel) {
         try {
           const supabase = getSupabaseClient();
@@ -228,6 +343,7 @@ export function StaffQueueProvider({ children }: { children: ReactNode }) {
     <StaffQueueContext.Provider
       value={{
         orders,
+        verifiedPaymentsByOrderId,
         canteenName,
         activeCount,
         estimatedWaitMinutes,

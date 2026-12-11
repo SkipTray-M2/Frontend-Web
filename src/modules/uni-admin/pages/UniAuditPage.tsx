@@ -31,8 +31,9 @@ import type { PaginatedResponse } from '../../../types/common';
 import type { ProvisioningAuditAction, SecurityAuditActionType } from '../../../types/enums';
 import { AuditMetadataModal } from '../../super-admin/components/AuditMetadataModal';
 import { getProvisioningActionTone, getSecurityActionTone } from '../../super-admin/utils/auditBadge';
+import { PaymentsLedgerSection } from '../components/PaymentsLedgerSection';
 
-type UniAuditTab = 'provisioning' | 'strikes' | 'security';
+type UniAuditTab = 'provisioning' | 'strikes' | 'security' | 'payments';
 
 const PROVISIONING_ACTIONS: ProvisioningAuditAction[] = [
   'TENANT_SETTINGS_UPDATED',
@@ -72,7 +73,14 @@ export function UniAuditPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
   const activeTab: UniAuditTab =
-    rawTab === 'strikes' ? 'strikes' : rawTab === 'security' ? 'security' : 'provisioning';
+    rawTab === 'strikes'
+      ? 'strikes'
+      : rawTab === 'security'
+        ? 'security'
+        : rawTab === 'payments'
+          ? 'payments'
+          : 'provisioning';
+  const [paymentsRefreshKey, setPaymentsRefreshKey] = useState(0);
 
   const [canteens, setCanteens] = useState<CanteenDto[]>([]);
   const [provAction, setProvAction] = useState<ProvisioningAuditAction | ''>('');
@@ -104,6 +112,11 @@ export function UniAuditPage() {
 
   const loadLogs = useCallback(
     async (signal?: AbortSignal) => {
+      if (activeTab === 'payments') {
+        setLoading(false);
+        setError(null);
+        return;
+      }
       setLoading(true);
       setError(null);
       try {
@@ -353,7 +366,13 @@ export function UniAuditPage() {
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => void loadLogs()}
+          onClick={() => {
+            if (activeTab === 'payments') {
+              setPaymentsRefreshKey((k) => k + 1);
+            } else {
+              void loadLogs();
+            }
+          }}
           icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
         >
           Refresh
@@ -366,6 +385,7 @@ export function UniAuditPage() {
             { id: 'provisioning', label: 'Provisioning Events' },
             { id: 'strikes', label: 'Strike Audit' },
             { id: 'security', label: 'Pickup Security' },
+            { id: 'payments', label: 'Payments & Settlement' },
           ] as const
         ).map((tab) => {
           const isActive = activeTab === tab.id;
@@ -390,6 +410,9 @@ export function UniAuditPage() {
         <ErrorBanner title="Unable to Load Logs" message={error} onRetry={() => void loadLogs()} />
       )}
 
+      {activeTab === 'payments' ? (
+        <PaymentsLedgerSection canteens={canteens} refreshKey={paymentsRefreshKey} />
+      ) : (
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
           {activeTab === 'provisioning' && (
@@ -503,6 +526,7 @@ export function UniAuditPage() {
           />
         )}
       </Card>
+      )}
 
       <AuditMetadataModal
         open={Boolean(metadataTarget)}
