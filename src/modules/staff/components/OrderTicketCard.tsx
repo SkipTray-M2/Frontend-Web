@@ -1,10 +1,13 @@
-import { Check, Clock, Flame, QrCode, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Flame, QrCode, XCircle } from 'lucide-react';
+import { isVerifiedPaidStatus } from '../../../api/payments';
 import { Button } from '../../../components/ui';
 import type { OrderStatus } from '../../../types/enums';
 import type { KitchenOrderDto } from '../../../types/orders';
+import type { PaymentIntentStatus } from '../../../types/payments';
 
 interface OrderTicketCardProps {
   order: KitchenOrderDto;
+  paymentStatus?: PaymentIntentStatus | null;
   nowMs: number;
   highlighted: boolean;
   selected: boolean;
@@ -49,6 +52,7 @@ function formatReadyCountdown(targetIso: string, nowMs: number): {
 
 export function OrderTicketCard({
   order,
+  paymentStatus,
   nowMs,
   highlighted,
   selected,
@@ -60,6 +64,7 @@ export function OrderTicketCard({
 }: OrderTicketCardProps) {
   const countdown = formatReadyCountdown(order.target_ready_by_time, nowMs);
   const canBatchSelect = order.status === 'ACCEPTED';
+  const isPaid = isVerifiedPaidStatus(paymentStatus);
 
   return (
     <article
@@ -100,9 +105,17 @@ export function OrderTicketCard({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">
-          {order.pickup_time}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {isPaid && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>PAID</span>
+            </span>
+          )}
+          <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">
+            {order.pickup_time}
+          </span>
+        </div>
         {order.status !== 'READY' && (
           <span
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono font-semibold tabular-nums ${countdown.toneClass}`}

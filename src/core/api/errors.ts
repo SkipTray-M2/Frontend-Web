@@ -200,7 +200,9 @@ export function normalizeApiError(status: number, body?: ApiErrorEnvelope): AppA
   return new AppApiError(
     status,
     rawCode || 'SERVER_ERROR',
-    body?.error ?? body?.detail ?? 'Unable to reach the SkipTray platform API. Please try again.',
+    body?.error ??
+      body?.detail ??
+      `Server error (HTTP ${status}) returned by the SkipTray API. Please try again.`,
     body,
   );
 }

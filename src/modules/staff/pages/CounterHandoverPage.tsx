@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { resetOtpAttempts, verifyPickup } from '../../../api/ordersApi';
+import { isVerifiedPaidStatus } from '../../../api/payments';
 import {
   Button,
   Card,
@@ -41,7 +42,8 @@ export function CounterHandoverPage() {
   const selectedOrderId = searchParams.get('order_id') ?? '';
   const { profile } = useAuth();
   const { pushToast } = useToast();
-  const { orders, removeOrderFromQueue, refreshQueue } = useKitchenRealtime();
+  const { orders, verifiedPaymentsByOrderId, removeOrderFromQueue, refreshQueue } =
+    useKitchenRealtime();
 
   const readyOrders = useMemo(
     () => orders.filter((o) => o.status === 'READY'),
@@ -288,6 +290,9 @@ export function CounterHandoverPage() {
             <span className="font-semibold text-slate-900">
               Selected: Order #{selectedOrder.order_number}
             </span>
+            {isVerifiedPaidStatus(verifiedPaymentsByOrderId[selectedOrder.id]?.status) && (
+              <StatusPill label="PAID" tone="emerald" />
+            )}
             <StatusPill
               label={selectedOrder.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
               tone={selectedOrder.is_takeaway ? 'amber' : 'slate'}
@@ -536,13 +541,20 @@ export function CounterHandoverPage() {
                           : 'border-slate-200 bg-white hover:bg-slate-50'
                       }`}
                     >
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-slate-900 tabular-nums">
                           #{order.order_number}
                         </span>
-                        <span className="text-[11px] font-medium text-slate-600">
-                          {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {isVerifiedPaidStatus(verifiedPaymentsByOrderId[order.id]?.status) && (
+                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                              PAID
+                            </span>
+                          )}
+                          <span className="text-[11px] font-medium text-slate-600">
+                            {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
+                          </span>
+                        </div>
                       </div>
                       <p className="mt-1 truncate text-xs text-slate-600">
                         {order.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}

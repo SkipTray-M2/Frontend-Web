@@ -40,6 +40,11 @@ import type {
   VerifyPickupRequest,
   VerifyPickupResponse,
 } from '../../types/orders';
+import type {
+  ListTenantPaymentIntentsResponse,
+  PaymentIntentStatusResponse,
+} from '../../api/payments';
+import type { PaymentIntentRecord } from '../../types/payments';
 import type { PlatformMetricsDto } from '../../types/platform';
 import type {
   CreateTenantRequest,
@@ -677,6 +682,129 @@ export function createMockTransport(): ApiTransport {
     },
   ];
 
+  const paymentIntents: (PaymentIntentRecord & { tenant_id: string })[] = [
+    {
+      id: 'pi_1004_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666661',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_1004',
+      amount_paise: 13500,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd1',
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_1002_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666662',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_1002',
+      amount_paise: 14000,
+      currency: 'INR',
+      status: 'INITIATED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd2',
+      expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_1003_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666663',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_1003',
+      amount_paise: 18000,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd3',
+      expires_at: new Date(Date.now() + 20 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_1001_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666661',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_1001',
+      amount_paise: 5500,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd4',
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_0999_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666664',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_0999',
+      amount_paise: 14000,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd5',
+      expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 14 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_failed_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666665',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_failed',
+      amount_paise: 9500,
+      currency: 'INR',
+      status: 'FAILED',
+      order_id: null,
+      expires_at: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_expired_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      canteen_name: 'Main Mess Hall',
+      user_id: '66666666-6666-4666-8666-666666666666',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_expired',
+      amount_paise: 6000,
+      currency: 'INR',
+      status: 'EXPIRED',
+      order_id: null,
+      expires_at: new Date(Date.now() - 40 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 55 * 60 * 1000).toISOString(),
+    },
+    {
+      id: 'pi_other_tenant_zoho',
+      tenant_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2',
+      canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc2',
+      canteen_name: 'Tech Park Cafe',
+      user_id: '99999999-9999-4999-8999-999999999991',
+      provider: 'ZOHO_PAY',
+      provider_order_id: 'zp_order_pes_1',
+      amount_paise: 12000,
+      currency: 'INR',
+      status: 'CONFIRMED',
+      order_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd2',
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      created_at: new Date(Date.now() - 1 * 60 * 1000).toISOString(),
+    },
+  ];
+
   return {
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
       const method = options.method ?? 'GET';
@@ -1141,6 +1269,87 @@ export function createMockTransport(): ApiTransport {
           });
           return paginate(filtered, Number(query.page ?? 1), 10) as T;
         }
+      }
+
+      // Tenant-scoped Payment Intent Endpoints (used by STAFF, CANTEEN_ADMIN, UNI_ADMIN)
+      if (
+        (me.role === 'STAFF' || me.role === 'CANTEEN_ADMIN' || me.role === 'UNI_ADMIN') &&
+        (path === '/api/v1/payments/intents' || path === '/api/v1/payments/intents/') &&
+        method === 'GET'
+      ) {
+        const tenantId = me.tenant_id ?? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+        const statusFilter = String(query.status ?? '').trim().toUpperCase();
+        const canteenFilter = String(query.canteen_id ?? '').trim();
+        const qFilter = String(query.q ?? '').trim().toLowerCase();
+        const filtered = paymentIntents.filter((intent) => {
+          if (intent.tenant_id !== tenantId) return false;
+          if (statusFilter && intent.status !== statusFilter) return false;
+          if (canteenFilter && intent.canteen_id !== canteenFilter) return false;
+          if (
+            qFilter &&
+            !intent.id.toLowerCase().includes(qFilter) &&
+            !intent.provider_order_id.toLowerCase().includes(qFilter) &&
+            !(intent.transaction_reference_number ?? '').toLowerCase().includes(qFilter) &&
+            !(intent.order_id ?? '').toLowerCase().includes(qFilter) &&
+            !intent.canteen_name.toLowerCase().includes(qFilter)
+          ) {
+            return false;
+          }
+          return true;
+        });
+        const reqPageSize = Number(query.page_size ?? 50);
+        const pageData = paginate(filtered, Number(query.page ?? 1), reqPageSize);
+        const res: ListTenantPaymentIntentsResponse = {
+          results: pageData.results.map((item) => ({
+            id: item.id,
+            canteen_id: item.canteen_id,
+            canteen_name: item.canteen_name,
+            user_id: item.user_id,
+            provider: item.provider,
+            provider_order_id: item.provider_order_id,
+            transaction_reference_number: item.transaction_reference_number ?? null,
+            amount_paise: item.amount_paise,
+            subtotal_paise: item.subtotal_paise ?? null,
+            gst_rate_percent: item.gst_rate_percent ?? null,
+            gst_amount_paise: item.gst_amount_paise ?? null,
+            cgst_paise: item.cgst_paise ?? null,
+            sgst_paise: item.sgst_paise ?? null,
+            igst_paise: item.igst_paise ?? null,
+            is_tax_inclusive: item.is_tax_inclusive ?? null,
+            currency: item.currency,
+            status: item.status,
+            order_id: item.order_id,
+            expires_at: item.expires_at,
+            created_at: item.created_at,
+          })),
+          count: pageData.count,
+          next: pageData.next,
+          previous: pageData.previous,
+          page: pageData.page,
+          page_size: pageData.page_size,
+        };
+        return res as T;
+      }
+
+      const intentStatusMatch = /^\/api\/v1\/payments\/intents\/([^/]+)\/status$/.exec(path);
+      if (
+        (me.role === 'STAFF' || me.role === 'CANTEEN_ADMIN' || me.role === 'UNI_ADMIN') &&
+        intentStatusMatch &&
+        method === 'GET'
+      ) {
+        const tenantId = me.tenant_id ?? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+        const found = paymentIntents.find(
+          (intent) => intent.id === intentStatusMatch[1] && intent.tenant_id === tenantId,
+        );
+        if (!found) {
+          throw normalizeApiError(404, { error: 'Payment intent not found.' });
+        }
+        const res: PaymentIntentStatusResponse = {
+          intent_id: found.id,
+          status: found.status,
+          order_id: found.order_id,
+        };
+        return res as T;
       }
 
       // STAFF / CANTEEN_ADMIN Kitchen & Counter Endpoints

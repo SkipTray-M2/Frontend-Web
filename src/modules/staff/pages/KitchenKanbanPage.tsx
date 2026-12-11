@@ -55,6 +55,7 @@ export function KitchenKanbanPage() {
   const { pushToast } = useToast();
   const {
     orders,
+    verifiedPaymentsByOrderId,
     loading,
     error,
     highlightedOrderIds,
@@ -261,6 +262,7 @@ export function KitchenKanbanPage() {
                     <OrderTicketCard
                       key={order.id}
                       order={order}
+                      paymentStatus={verifiedPaymentsByOrderId[order.id]?.status ?? null}
                       nowMs={nowMs}
                       highlighted={highlightedOrderIds.has(order.id)}
                       selected={selectedOrderIds.includes(order.id)}

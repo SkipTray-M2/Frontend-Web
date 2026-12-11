@@ -16,6 +16,7 @@ export interface KitchenOrderDto {
   canteen_id: string;
   order_number: number;
   status: OrderStatus;
+  payment_intent_id?: string | null;
   pickup_time: string;
   target_ready_by_time: string;
   is_takeaway: boolean;
