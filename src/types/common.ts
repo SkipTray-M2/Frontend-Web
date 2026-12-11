@@ -14,6 +14,9 @@ export interface ApiErrorEnvelope {
   active_orders_count?: number;
   active_count?: number;
   attempts_remaining?: number;
+  max_items_per_order?: number;
+  allowed_limit?: number;
+  limit?: number;
   errors?: Record<string, unknown>;
   details?: unknown;
 }

@@ -9,6 +9,8 @@ export interface MeProfileDto {
   role: UserRole;
   tenant_id: string | null;
   tenant_slug?: string | null;
+  tenant_name?: string | null;
+  tenant_is_active?: boolean | null;
   canteen_id: string | null;
   must_change_password: boolean;
   avatar_url: string | null;
@@ -128,4 +130,48 @@ export interface StrikesQuery {
 
 export interface ResetStrikesRequest {
   reason: string;
+}
+
+export type CampusUserRole = 'STUDENT' | 'TEACHER' | 'GUEST' | 'STAFF' | 'CANTEEN_ADMIN';
+
+export interface CampusUserDto {
+  id: string;
+  email: string;
+  full_name: string;
+  name?: string;
+  role: CampusUserRole | UserRole;
+  canteen_id: string | null;
+  canteen_name?: string | null;
+  is_active?: boolean;
+  must_change_password?: boolean;
+  created_at: string;
+}
+
+export interface ListCampusUsersQuery {
+  q?: string;
+  role?: CampusUserRole | '';
+  page?: number;
+}
+
+export interface CreateCampusUserRequest {
+  email: string;
+  full_name: string;
+  role: CampusUserRole;
+  canteen_id?: string | null;
+}
+
+export interface CreateCampusUserResponse extends CampusUserDto {
+  temporary_password?: string;
+}
+
+export interface BulkCsvRowError {
+  row: number;
+  email: string;
+  reason: string;
+}
+
+export interface BulkCsvUploadResponse {
+  created_count: number;
+  failed_count: number;
+  errors: BulkCsvRowError[];
 }

@@ -37,6 +37,7 @@ interface NavItem {
 
 const UNI_ADMIN_NAV: NavItem[] = [
   { to: '/uni-admin/canteens', label: 'Canteens', icon: Store },
+  { to: '/uni-admin/users', label: 'Users', icon: Users },
   { to: '/uni-admin/branding', label: 'Branding & Regional', icon: Palette },
   { to: '/uni-admin/strikes', label: 'Strikes & Discipline', icon: ShieldAlert },
   { to: '/uni-admin/payments', label: 'Payments Ledger', icon: CreditCard },

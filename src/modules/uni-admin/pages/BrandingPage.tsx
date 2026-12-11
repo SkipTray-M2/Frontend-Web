@@ -2,7 +2,7 @@ import { Check, Clock, Palette, RotateCcw, Save } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { updateCurrentTenantSettings } from '../../../api/tenantsApi';
 import { ColorSwatchPreview } from '../../../components/graphics';
-import { Button, Card, CardBody, ErrorBanner, useToast } from '../../../components/ui';
+import { Button, Card, CardBody, ErrorBanner, SkeletonFormCard, useToast } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
 import { useTenant } from '../../../core/tenant';
 import { formatTenantDomain } from '../../../core/utils/formatters';
@@ -14,7 +14,14 @@ import {
 } from '../../../core/utils/validators';
 
 export function BrandingPage() {
-  const { settings, tenantSlug, applySettings } = useTenant();
+  const {
+    settings,
+    tenantSlug,
+    loading: tenantLoading,
+    tenantError,
+    applySettings,
+    refreshTenantSettings,
+  } = useTenant();
   const { pushToast } = useToast();
 
   const [displayName, setDisplayName] = useState(settings.display_name);
@@ -99,7 +106,18 @@ export function BrandingPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+      {tenantError && (
+        <ErrorBanner
+          title="Unable to Load Branding Settings"
+          message={tenantError}
+          onRetry={() => void refreshTenantSettings()}
+        />
+      )}
+
+      {tenantLoading ? (
+        <SkeletonFormCard />
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardBody>
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -333,6 +351,7 @@ export function BrandingPage() {
           </CardBody>
         </Card>
       </div>
+      )}
     </div>
   );
 }

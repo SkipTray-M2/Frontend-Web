@@ -10,8 +10,14 @@ import {
 import { getMe, refreshAuthSession } from '../../api/accountsApi';
 import { useToast } from '../../components/ui';
 import type { MeProfileDto } from '../../types/accounts';
-import { AppApiError, getErrorMessage, setActiveTenantSlug, setUnauthorizedHandler } from '../api';
-import { isSafeInternalRedirect, isValidSlug } from '../utils/validators';
+import {
+  AppApiError,
+  getErrorMessage,
+  isTenantInactiveError,
+  setActiveTenantSlug,
+  setUnauthorizedHandler,
+} from '../api';
+import { isValidSlug } from '../utils/validators';
 import { getAuthAdapter } from './authAdapter';
 import { isRestrictedWebRole, isWebPortalRole } from './roleRoutes';
 
@@ -22,6 +28,7 @@ export type AuthStatus =
   | 'authenticated'
   | 'unauthenticated'
   | 'forbidden'
+  | 'tenant_inactive'
   | 'error';
 
 interface AuthContextValue {
@@ -29,6 +36,7 @@ interface AuthContextValue {
   isHydratingAuth: boolean;
   profile: MeProfileDto | null;
   errorMessage: string | null;
+  tenantInactiveMessage: string | null;
   forbiddenReason: ForbiddenReason;
   signIn: (email: string, password: string) => Promise<MeProfileDto | null>;
   signOut: () => Promise<void>;
@@ -45,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isHydratingAuth, setIsHydratingAuth] = useState(true);
   const [profile, setProfile] = useState<MeProfileDto | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [tenantInactiveMessage, setTenantInactiveMessage] = useState<string | null>(null);
   const [forbiddenReason, setForbiddenReason] = useState<ForbiddenReason>(null);
 
   const statusRef = useRef<AuthStatus>('loading');
@@ -118,12 +127,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setActiveTenantSlug(rawSlug);
         }
       }
+      if (me.role !== 'SUPER_ADMIN' && me.tenant_is_active === false) {
+        setProfile(me);
+        setErrorMessage(null);
+        setTenantInactiveMessage(
+          'Your university tenant account is currently inactive or suspended.',
+        );
+        updateStatus('tenant_inactive');
+        return me;
+      }
       setProfile(me);
       setErrorMessage(null);
+      setTenantInactiveMessage(null);
       setForbiddenReason(null);
       updateStatus('authenticated');
       return me;
     } catch (err) {
+      if (isTenantInactiveError(err)) {
+        setProfile(null);
+        setErrorMessage(null);
+        setTenantInactiveMessage(err.message);
+        updateStatus('tenant_inactive');
+        return null;
+      }
       if (err instanceof AppApiError && err.status === 403) {
         isRoleGateSignOutRef.current = true;
         setActiveTenantSlug(null);
@@ -136,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (err instanceof AppApiError && err.status === 401) {
         setActiveTenantSlug(null);
         setProfile(null);
+        setTenantInactiveMessage(null);
         await authAdapter.signOut();
         updateStatus('unauthenticated');
         return null;
@@ -190,26 +217,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      if (unauthorizedInFlightRef.current) return;
+      if (unauthorizedInFlightRef.current || statusRef.current === 'unauthenticated') return;
       unauthorizedInFlightRef.current = true;
 
       (async () => {
         try {
-          const currentPath = window.location.pathname + window.location.search;
           const isAuthScreen =
             window.location.pathname === '/login' || window.location.pathname === '/403';
 
           const authAdapter = await getAuthAdapter();
           await authAdapter.signOut();
+          setActiveTenantSlug(null);
           setProfile(null);
+          setErrorMessage(null);
+          setTenantInactiveMessage(null);
           updateStatus('unauthenticated');
 
           if (!isAuthScreen) {
             pushToast('Your session has expired. Please sign in again.', 'error');
-            const target = isSafeInternalRedirect(currentPath)
-              ? `/login?redirect=${encodeURIComponent(currentPath)}`
-              : '/login';
-            window.history.replaceState(null, '', target);
           }
         } finally {
           unauthorizedInFlightRef.current = false;
@@ -234,8 +259,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isRoleGateSignOutRef.current = false;
     const authAdapter = await getAuthAdapter();
     await authAdapter.signOut();
+    setActiveTenantSlug(null);
     setProfile(null);
     setErrorMessage(null);
+    setTenantInactiveMessage(null);
     setForbiddenReason(null);
     updateStatus('unauthenticated');
   }, [updateStatus]);
@@ -253,6 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isRoleGateSignOutRef.current = false;
     setProfile(null);
     setErrorMessage(null);
+    setTenantInactiveMessage(null);
     setForbiddenReason(null);
     updateStatus('unauthenticated');
   }, [updateStatus]);
@@ -264,6 +292,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isHydratingAuth,
         profile,
         errorMessage,
+        tenantInactiveMessage,
         forbiddenReason,
         signIn,
         signOut,

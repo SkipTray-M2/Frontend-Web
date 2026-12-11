@@ -46,7 +46,15 @@ export function LoginPage() {
   }, [status, navigate]);
 
   useEffect(() => {
+    if (status === 'tenant_inactive') {
+      navigate('/inactive-tenant', { replace: true });
+      return;
+    }
     if (status === 'authenticated' && profile) {
+      if (profile.tenant_is_active === false && profile.role !== 'SUPER_ADMIN') {
+        navigate('/inactive-tenant', { replace: true });
+        return;
+      }
       if (profile.must_change_password) {
         navigate('/setup-password', { replace: true });
         return;
@@ -75,6 +83,10 @@ export function LoginPage() {
     try {
       const me = await signIn(email.trim(), password);
       if (!me) {
+        return;
+      }
+      if (me.tenant_is_active === false && me.role !== 'SUPER_ADMIN') {
+        navigate('/inactive-tenant', { replace: true });
         return;
       }
       if (me.must_change_password) {

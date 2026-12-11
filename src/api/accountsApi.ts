@@ -22,7 +22,7 @@ export function getMe(
 ): Promise<MeProfileDto> {
   return apiRequest<MeProfileDto>('/api/v1/accounts/me', {
     signal,
-    skipUnauthorizedRedirect: options?.skipUnauthorizedRedirect,
+    skipUnauthorizedRedirect: options?.skipUnauthorizedRedirect ?? true,
   });
 }
 

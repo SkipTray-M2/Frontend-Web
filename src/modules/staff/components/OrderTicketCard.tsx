@@ -1,9 +1,11 @@
-import { Check, CheckCircle2, Clock, Flame, QrCode, XCircle } from 'lucide-react';
+import { BadgeCheck, Check, Clock, Flame, QrCode, XCircle } from 'lucide-react';
 import { isVerifiedPaidStatus } from '../../../api/payments';
 import { Button } from '../../../components/ui';
 import type { OrderStatus } from '../../../types/enums';
 import type { KitchenOrderDto } from '../../../types/orders';
 import type { PaymentIntentStatus } from '../../../types/payments';
+import { isOrderPaymentPaid } from '../utils/handover';
+import { formatEstimatedPrepMinutes, formatEstimatedReadyAt } from '../utils/orderEta';
 
 interface OrderTicketCardProps {
   order: KitchenOrderDto;
@@ -18,10 +20,11 @@ interface OrderTicketCardProps {
   onVerifyPickup: (orderId: string) => void;
 }
 
-function formatReadyCountdown(targetIso: string, nowMs: number): {
+function formatReadyCountdown(targetIso: string | null | undefined, nowMs: number): {
   label: string;
   toneClass: string;
-} {
+} | null {
+  if (!targetIso) return null;
   const targetMs = new Date(targetIso).getTime();
   if (Number.isNaN(targetMs)) {
     return { label: targetIso, toneClass: 'text-slate-600 bg-slate-100' };
@@ -62,9 +65,15 @@ export function OrderTicketCard({
   onRequestReject,
   onVerifyPickup,
 }: OrderTicketCardProps) {
-  const countdown = formatReadyCountdown(order.target_ready_by_time, nowMs);
+  const prepLabel = formatEstimatedPrepMinutes(order.estimated_prep_minutes, true);
+  const readyAtLabel = formatEstimatedReadyAt(order.estimated_ready_at);
+  const countdown = formatReadyCountdown(
+    order.estimated_ready_at ?? order.target_ready_by_time,
+    nowMs,
+  );
   const canBatchSelect = order.status === 'ACCEPTED';
-  const isPaid = isVerifiedPaidStatus(paymentStatus);
+  const isPaid =
+    isVerifiedPaidStatus(paymentStatus) || isOrderPaymentPaid(order.payment_status);
 
   return (
     <article
@@ -92,29 +101,37 @@ export function OrderTicketCard({
           </span>
         </div>
 
-        <span
-          className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase ${order.is_takeaway
-            ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
-            : 'bg-slate-800 text-white'
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {isPaid && (
+            <span
+              title={
+                order.payment_intent_id
+                  ? `Payment Intent: ${order.payment_intent_id}`
+                  : 'Verified Paid Order'
+              }
+              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-emerald-800"
+            >
+              <BadgeCheck className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+              PAID{order.payment_provider ? ` · ${order.payment_provider}` : ''}
+            </span>
+          )}
+          <span
+            className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold tracking-wide uppercase ${
+              order.is_takeaway
+                ? 'bg-amber-100 text-amber-900 ring-1 ring-amber-300'
+                : 'bg-slate-800 text-white'
             }`}
-        >
-          {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
-        </span>
+          >
+            {order.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
+          </span>
+        </div>
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {isPaid && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>PAID</span>
-            </span>
-          )}
-          <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">
-            {order.pickup_time}
-          </span>
-        </div>
-        {order.status !== 'READY' && (
+        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-medium text-slate-700">
+          {order.pickup_time}
+        </span>
+        {order.status !== 'READY' && countdown && (
           <span
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono font-semibold tabular-nums ${countdown.toneClass}`}
           >
@@ -123,6 +140,17 @@ export function OrderTicketCard({
           </span>
         )}
       </div>
+
+      {(prepLabel !== null || readyAtLabel !== null) && (
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-100 bg-slate-50/80 px-2 py-1 text-[11px] text-slate-600 tabular-nums">
+          <span>
+            Prep: <strong className="text-slate-900">{prepLabel ?? '—'}</strong>
+          </span>
+          <span>
+            Ready: <strong className="text-slate-900">{readyAtLabel ?? '—'}</strong>
+          </span>
+        </div>
+      )}
 
       <ul className="mt-3 divide-y divide-slate-100 border-t border-b border-slate-100 py-1.5">
         {order.items.map((item) => {
