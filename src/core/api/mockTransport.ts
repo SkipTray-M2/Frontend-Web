@@ -8,6 +8,7 @@ import type {
   ProvisionUniAdminResponse,
   ResetStrikesRequest,
   UniAdminDto,
+  UpdateMeRequest,
 } from '../../types/accounts';
 import type {
   ProvisioningAuditLogDto,
@@ -47,7 +48,13 @@ import type {
 } from '../../types/tenants';
 import { getAuthAdapter } from '../auth/authAdapter';
 import { generateTempPassword } from '../utils/formatters';
-import { isValidHexColor, isValidIanaTimezone, isValidSlug } from '../utils/validators';
+import {
+  isValidHexColor,
+  isValidIanaTimezone,
+  isValidPhoneNumber,
+  isValidSlug,
+  normalizePhoneNumber,
+} from '../utils/validators';
 import { normalizeApiError } from './errors';
 import {
   getActiveTenantSlug,
@@ -397,6 +404,7 @@ export function createMockTransport(): ApiTransport {
   ];
 
   let newStaffMustChangePassword = true;
+  const mockPhoneNumbers = new Map<string, string | null>();
 
   const canteenAdmins: CanteenAdminDto[] = [
     {
@@ -752,8 +760,38 @@ export function createMockTransport(): ApiTransport {
 
       const me = resolveMeProfile();
 
+      if (path === '/api/v1/auth/refresh/' && method === 'POST') {
+        if (!session) {
+          throw normalizeApiError(401, { error: 'Session expired.' });
+        }
+        return { ok: true } as T;
+      }
+
       if (path === '/api/v1/accounts/me' && method === 'GET') {
-        return me as T;
+        return {
+          ...me,
+          phone_number: mockPhoneNumbers.get(me.id) ?? null,
+        } as T;
+      }
+
+      if (path === '/api/v1/accounts/me' && method === 'PATCH') {
+        const payload = (options.body ?? {}) as Partial<UpdateMeRequest>;
+        const rawPhone = payload.phone_number;
+        let nextPhone: string | null = null;
+        if (typeof rawPhone === 'string' && rawPhone.trim() !== '') {
+          if (!isValidPhoneNumber(rawPhone)) {
+            throw normalizeApiError(400, {
+              code: 'INVALID_PHONE_NUMBER',
+              error: 'Enter a valid phone number in international format (e.g. +919876543210).',
+            });
+          }
+          nextPhone = normalizePhoneNumber(rawPhone);
+        }
+        mockPhoneNumbers.set(me.id, nextPhone);
+        return {
+          ...me,
+          phone_number: nextPhone,
+        } as T;
       }
 
       if (path === '/api/v1/accounts/complete-password-setup' && method === 'POST') {
@@ -1486,17 +1524,60 @@ export function createMockTransport(): ApiTransport {
         return res as T;
       }
 
-      const deleteMatch = /^\/api\/v1\/tenants\/([^/]+)$/.exec(path);
+      const deleteMatch = /^\/api\/v1\/tenants\/([^/]+)\/?$/.exec(path);
       if (deleteMatch && method === 'DELETE') {
         const idx = tenants.findIndex((t) => t.id === deleteMatch[1]);
         if (idx === -1) throw normalizeApiError(404, { error: 'Tenant not found.' });
         const tenant = tenants[idx]!;
-        if (tenant.active_orders_count > 0) {
+
+        const tenantCanteens = canteens.filter((c) => c.tenant_id === tenant.id);
+        const tenantCanteenIds = new Set(tenantCanteens.map((c) => c.id));
+        const canteenActiveOrdersCount = tenantCanteens.reduce(
+          (sum, c) => sum + c.active_orders_count,
+          0,
+        );
+        const activeKitchenOrdersCount = kitchenOrders.filter(
+          (o) =>
+            tenantCanteenIds.has(o.canteen_id) &&
+            (o.status === 'PLACED' ||
+              o.status === 'ACCEPTED' ||
+              o.status === 'PREPARING' ||
+              o.status === 'READY'),
+        ).length;
+        const activeOrdersCount = Math.max(
+          tenant.active_orders_count,
+          canteenActiveOrdersCount,
+          activeKitchenOrdersCount,
+        );
+
+        if (activeOrdersCount > 0) {
           throw normalizeApiError(409, {
             code: 'ACTIVE_ORDERS_EXIST',
-            active_orders_count: tenant.active_orders_count,
+            error: 'Cannot delete tenant because active orders exist.',
+            active_orders_count: activeOrdersCount,
           });
         }
+
+        for (let i = uniAdmins.length - 1; i >= 0; i -= 1) {
+          if (uniAdmins[i]?.tenant_id === tenant.id) {
+            uniAdmins.splice(i, 1);
+          }
+        }
+        for (let i = canteens.length - 1; i >= 0; i -= 1) {
+          if (canteens[i]?.tenant_id === tenant.id) {
+            canteens.splice(i, 1);
+          }
+        }
+        for (let i = canteenAdmins.length - 1; i >= 0; i -= 1) {
+          const admin = canteenAdmins[i];
+          if (
+            admin &&
+            (admin.tenant_id === tenant.id || tenantCanteenIds.has(admin.canteen_id))
+          ) {
+            canteenAdmins.splice(i, 1);
+          }
+        }
+
         tenants.splice(idx, 1);
         return undefined as T;
       }

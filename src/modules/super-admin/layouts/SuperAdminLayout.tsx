@@ -1,7 +1,6 @@
 import {
   Building2,
   LayoutDashboard,
-  LogOut,
   Menu,
   ScrollText,
   Users,
@@ -9,9 +8,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { AccountProfileFooter } from '../../../components/AccountProfileFooter';
 import { SkipTrayLogo } from '../../../components/graphics';
-import { Button } from '../../../components/ui';
-import { useAuth } from '../../../core/auth';
 
 const NAV_ITEMS = [
   { to: '/super-admin', label: 'Overview', icon: LayoutDashboard, end: true },
@@ -21,14 +19,8 @@ const NAV_ITEMS = [
 ] as const;
 
 export function SuperAdminLayout() {
-  const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
-
-  const handleSignOut = async () => {
-    await signOut();
-    navigate('/login', { replace: true });
-  };
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-white">
@@ -66,23 +58,12 @@ export function SuperAdminLayout() {
         </nav>
       </div>
 
-      <div className="border-t border-slate-200 p-4">
-        <div className="mb-3 min-w-0">
-          <p className="truncate text-sm font-medium text-slate-900">
-            {profile?.name ?? 'Super Admin'}
-          </p>
-          <p className="truncate text-xs text-slate-500">{profile?.email ?? 'SUPER_ADMIN'}</p>
-        </div>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => void handleSignOut()}
-          icon={<LogOut className="h-3.5 w-3.5" aria-hidden="true" />}
-          className="w-full"
-        >
-          Sign Out
-        </Button>
-      </div>
+      <AccountProfileFooter
+        defaultName="Super Admin"
+        defaultEmail="SUPER_ADMIN"
+        showRolePill={false}
+        onAfterSignOut={() => navigate('/login', { replace: true })}
+      />
     </div>
   );
 

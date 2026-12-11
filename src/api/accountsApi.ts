@@ -12,12 +12,33 @@ import type {
   StrikesQuery,
   UniAdminDto,
   UniAdminListResponse,
+  UpdateMeRequest,
 } from '../types/accounts';
 import type { PaginatedResponse } from '../types/common';
 
-export function getMe(signal?: AbortSignal): Promise<MeProfileDto> {
+export function getMe(
+  signal?: AbortSignal,
+  options?: { skipUnauthorizedRedirect?: boolean },
+): Promise<MeProfileDto> {
   return apiRequest<MeProfileDto>('/api/v1/accounts/me', {
     signal,
+    skipUnauthorizedRedirect: options?.skipUnauthorizedRedirect,
+  });
+}
+
+export function refreshAuthSession(signal?: AbortSignal): Promise<void> {
+  return apiRequest<void>('/api/v1/auth/refresh/', {
+    method: 'POST',
+    omitTenantHeader: true,
+    skipUnauthorizedRedirect: true,
+    signal,
+  });
+}
+
+export function updateMe(payload: UpdateMeRequest): Promise<MeProfileDto> {
+  return apiRequest<MeProfileDto>('/api/v1/accounts/me', {
+    method: 'PATCH',
+    body: payload,
   });
 }
 

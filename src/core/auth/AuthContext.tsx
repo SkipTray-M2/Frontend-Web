@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { getMe } from '../../api/accountsApi';
+import { getMe, refreshAuthSession } from '../../api/accountsApi';
 import { useToast } from '../../components/ui';
 import type { MeProfileDto } from '../../types/accounts';
 import { AppApiError, getErrorMessage, setActiveTenantSlug, setUnauthorizedHandler } from '../api';
@@ -24,6 +24,7 @@ export type AuthStatus =
 
 interface AuthContextValue {
   status: AuthStatus;
+  isHydratingAuth: boolean;
   profile: MeProfileDto | null;
   errorMessage: string | null;
   signIn: (email: string, password: string) => Promise<MeProfileDto | null>;
@@ -38,6 +39,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { pushToast } = useToast();
   const [status, setStatus] = useState<AuthStatus>('loading');
+  const [isHydratingAuth, setIsHydratingAuth] = useState(true);
   const [profile, setProfile] = useState<MeProfileDto | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -50,17 +52,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus(next);
   }, []);
 
-  const verifyCurrentSession = useCallback(async (): Promise<MeProfileDto | null> => {
-    const authAdapter = await getAuthAdapter();
-    const session = await authAdapter.getSession();
-    if (!session) {
-      setProfile(null);
-      updateStatus('unauthenticated');
-      return null;
-    }
+  const verifyCurrentSession = useCallback(
+    async ({ shouldRefresh = false }: { shouldRefresh?: boolean } = {}): Promise<MeProfileDto | null> => {
+      const authAdapter = await getAuthAdapter();
+      const session = await authAdapter.getSession();
+      if (!session) {
+        setProfile(null);
+        updateStatus('unauthenticated');
+        return null;
+      }
 
-    try {
-      const me = await getMe();
+      if (shouldRefresh) {
+        try {
+          await refreshAuthSession();
+        } catch (err) {
+          if (err instanceof AppApiError && err.status === 401) {
+            setActiveTenantSlug(null);
+            setProfile(null);
+            await authAdapter.signOut();
+            updateStatus('unauthenticated');
+            return null;
+          }
+          if (err instanceof AppApiError && err.status === 403) {
+            isRoleGateSignOutRef.current = true;
+            setActiveTenantSlug(null);
+            updateStatus('forbidden');
+            setProfile(null);
+            await authAdapter.signOut();
+            return null;
+          }
+        }
+      }
+
+      try {
+        const me = await getMe(undefined, { skipUnauthorizedRedirect: true });
       if (!isWebPortalRole(me.role)) {
         isRoleGateSignOutRef.current = true;
         setActiveTenantSlug(null);
@@ -126,12 +151,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         });
 
-        await verifyCurrentSession();
+        await verifyCurrentSession({ shouldRefresh: true });
       } catch (err) {
         if (!active) return;
         setProfile(null);
         setErrorMessage(getErrorMessage(err, 'Failed to initialize authentication.'));
         updateStatus('error');
+      } finally {
+        if (active) {
+          setIsHydratingAuth(false);
+        }
       }
     })();
 
@@ -212,6 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         status,
+        isHydratingAuth,
         profile,
         errorMessage,
         signIn,

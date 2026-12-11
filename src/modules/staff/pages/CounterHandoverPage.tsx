@@ -425,9 +425,8 @@ export function CounterHandoverPage() {
 
             <div
               id="skiptray-qr-reader"
-              className={`overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 ${
-                cameraActive ? 'min-h-60' : 'hidden'
-              }`}
+              className={`overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 ${cameraActive ? 'min-h-60' : 'hidden'
+                }`}
             />
 
             {!cameraActive && (
@@ -530,11 +529,10 @@ export function CounterHandoverPage() {
                       key={order.id}
                       type="button"
                       onClick={() => setSearchParams({ order_id: order.id })}
-                      className={`w-full rounded-lg border p-2.5 text-left transition-colors ${
-                        active
-                          ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]'
-                          : 'border-slate-200 bg-white hover:bg-slate-50'
-                      }`}
+                      className={`w-full rounded-lg border p-2.5 text-left transition-colors ${active
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]'
+                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-slate-900 tabular-nums">
@@ -620,15 +618,15 @@ export function CounterHandoverPage() {
                 </p>
                 {(pendingConfirmation.details.customer_name ||
                   pendingConfirmation.details.pickup_time) && (
-                  <p className="text-xs text-slate-500">
-                    {[
-                      pendingConfirmation.details.customer_name,
-                      pendingConfirmation.details.pickup_time,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                )}
+                    <p className="text-xs text-slate-500">
+                      {[
+                        pendingConfirmation.details.customer_name,
+                        pendingConfirmation.details.pickup_time,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
               </div>
               <StatusPill
                 label={pendingConfirmation.details.is_takeaway ? 'TAKEAWAY' : 'DINE-IN'}
