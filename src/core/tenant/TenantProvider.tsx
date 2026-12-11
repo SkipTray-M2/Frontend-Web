@@ -83,25 +83,6 @@ function applyCssThemeVariables(
   root.setProperty('--color-secondary', safeSecondary);
 }
 
-function extractSubdomainSlug(hostname: string): string | null {
-  const host = hostname.toLowerCase();
-  if (!host || host === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-    return null;
-  }
-  const parts = host.split('.');
-  // Supports <slug>.skiptray.com or <slug>.localhost
-  if (parts.length >= 3 || (parts.length === 2 && parts[1] === 'localhost')) {
-    const candidate = parts[0] ?? '';
-    if (candidate === 'admin' || candidate === 'www' || candidate === 'api') {
-      return null;
-    }
-    if (isValidSlug(candidate)) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
 export type TenantStatus = 'idle' | 'loading' | 'active' | 'inactive' | 'error';
 
 interface TenantContextValue {
@@ -122,8 +103,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { status, profile, tenantInactiveMessage } = useAuth();
 
-  const subdomainSlug = useMemo(() => extractSubdomainSlug(window.location.hostname), []);
-  const [tenantSlug, setTenantSlug] = useState<string | null>(() => subdomainSlug);
+  const [tenantSlug, setTenantSlug] = useState<string | null>(null);
   const [settings, setSettings] = useState<TenantSettingsDto>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(false);
   const [tenantStatus, setTenantStatus] = useState<TenantStatus>('idle');
@@ -161,9 +141,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    setTenantSlug(subdomainSlug);
-    setActiveTenantSlug(subdomainSlug);
-  }, [isSuperAdminScope, isCampusRole, profileTenantSlug, subdomainSlug]);
+    setTenantSlug(null);
+    setActiveTenantSlug(null);
+  }, [isSuperAdminScope, isCampusRole, profileTenantSlug]);
 
   useEffect(() => {
     setTenantInactiveHandler((message) => {
@@ -200,7 +180,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const slugForRequest = isCampusRole ? profileTenantSlug : subdomainSlug;
+    const slugForRequest = isCampusRole ? profileTenantSlug : null;
 
     if (!isCampusRole && !slugForRequest) {
       setSettings(DEFAULT_SETTINGS);
@@ -266,7 +246,6 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     isCampusRole,
     profileTenantSlug,
     status,
-    subdomainSlug,
     tenantInactiveMessage,
   ]);
 
