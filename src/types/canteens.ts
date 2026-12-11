@@ -34,6 +34,7 @@ export interface MenuItemDto {
   tenant_id?: string;
   canteen_id: string;
   name: string;
+  short_description: string | null;
   description?: string | null;
   category: string;
   price: number | string;
@@ -62,6 +63,7 @@ export interface UpsertMenuItemRequest {
   hsn_code?: string | null;
   inv_product_id?: string | null;
   is_sold_out?: boolean;
+  short_description?: string | null;
   description?: string;
 }
 

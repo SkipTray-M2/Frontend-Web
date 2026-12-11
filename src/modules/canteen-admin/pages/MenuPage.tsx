@@ -96,9 +96,11 @@ export function MenuPage() {
       if (availabilityFilter === 'sold_out' && !item.is_sold_out) return false;
       if (availabilityFilter === 'special' && !item.is_special) return false;
       if (!q) return true;
+      const shortDesc = (item.short_description ?? item.description ?? '').toLowerCase();
       return (
         item.name.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
+        shortDesc.includes(q) ||
         (item.special_tag ?? '').toLowerCase().includes(q)
       );
     });
@@ -172,22 +174,25 @@ export function MenuPage() {
     {
       key: 'name',
       header: 'Menu Item',
-      render: (item) => (
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-slate-900">{item.name}</span>
-            {item.is_special && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                <Sparkles className="h-3 w-3" aria-hidden="true" />
-                {item.special_tag || 'Special'}
-              </span>
+      render: (item) => {
+        const shortDesc = (item.short_description ?? item.description ?? '').trim();
+        return (
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-900">{item.name}</span>
+              {item.is_special && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  {item.special_tag || 'Special'}
+                </span>
+              )}
+            </div>
+            {shortDesc && (
+              <p className="mt-0.5 line-clamp-2 max-w-md text-xs text-slate-500">{shortDesc}</p>
             )}
           </div>
-          {item.description && (
-            <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{item.description}</p>
-          )}
-        </div>
-      ),
+        );
+      },
     },
     {
       key: 'dietary',

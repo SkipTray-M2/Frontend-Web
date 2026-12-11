@@ -40,6 +40,18 @@ export function deleteCanteen(canteenId: string): Promise<void> {
   });
 }
 
+function normalizeMenuItem(raw: MenuItemDto): MenuItemDto {
+  const resolved =
+    raw.short_description !== undefined
+      ? raw.short_description?.trim() || null
+      : raw.description?.trim() || null;
+
+  return {
+    ...raw,
+    short_description: resolved,
+  };
+}
+
 export async function listCanteenMenuItems(
   canteenId: string,
   signal?: AbortSignal,
@@ -48,48 +60,53 @@ export async function listCanteenMenuItems(
     `/api/v1/canteens/${canteenId}/items`,
     { signal },
   );
-  return Array.isArray(res) ? res : res.results;
+  const items = Array.isArray(res) ? res : res.results;
+  return items.map(normalizeMenuItem);
 }
 
-export function updateMenuItemSpecial(
+export async function updateMenuItemSpecial(
   itemId: string,
   payload: UpdateSpecialRequest,
 ): Promise<MenuItemDto> {
-  return apiRequest<MenuItemDto>(`/api/v1/canteens/items/${itemId}/special`, {
+  const updated = await apiRequest<MenuItemDto>(`/api/v1/canteens/items/${itemId}/special`, {
     method: 'PATCH',
     body: payload,
   });
+  return normalizeMenuItem(updated);
 }
 
-export function updateMenuItemSoldOut(
+export async function updateMenuItemSoldOut(
   itemId: string,
   payload: UpdateSoldOutRequest,
 ): Promise<MenuItemDto> {
-  return apiRequest<MenuItemDto>(`/api/v1/canteens/items/${itemId}/sold-out`, {
+  const updated = await apiRequest<MenuItemDto>(`/api/v1/canteens/items/${itemId}/sold-out`, {
     method: 'PATCH',
     body: payload,
   });
+  return normalizeMenuItem(updated);
 }
 
-export function createCanteenMenuItem(
+export async function createCanteenMenuItem(
   canteenId: string,
   payload: UpsertMenuItemRequest,
 ): Promise<MenuItemDto> {
-  return apiRequest<MenuItemDto>(`/api/v1/canteens/${canteenId}/items`, {
+  const created = await apiRequest<MenuItemDto>(`/api/v1/canteens/${canteenId}/items`, {
     method: 'POST',
     body: payload,
   });
+  return normalizeMenuItem(created);
 }
 
-export function updateCanteenMenuItem(
+export async function updateCanteenMenuItem(
   canteenId: string,
   itemId: string,
   payload: Partial<UpsertMenuItemRequest>,
 ): Promise<MenuItemDto> {
-  return apiRequest<MenuItemDto>(`/api/v1/canteens/${canteenId}/items/${itemId}`, {
+  const updated = await apiRequest<MenuItemDto>(`/api/v1/canteens/${canteenId}/items/${itemId}`, {
     method: 'PATCH',
     body: payload,
   });
+  return normalizeMenuItem(updated);
 }
 
 export function deleteCanteenMenuItem(canteenId: string, itemId: string): Promise<void> {

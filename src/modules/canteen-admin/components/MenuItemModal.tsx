@@ -38,7 +38,7 @@ export function MenuItemModal({
   const [gstRate, setGstRate] = useState('');
   const [hsnCode, setHsnCode] = useState('');
   const [invProductId, setInvProductId] = useState('');
-  const [description, setDescription] = useState('');
+  const [shortDescription, setShortDescription] = useState('');
   const [isSoldOut, setIsSoldOut] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -60,7 +60,11 @@ export function MenuItemModal({
       );
       setHsnCode(item.hsn_code ?? '');
       setInvProductId(item.inv_product_id ?? '');
-      setDescription(item.description ?? '');
+      setShortDescription(
+        item.short_description !== undefined
+          ? (item.short_description ?? '')
+          : (item.description ?? ''),
+      );
       setIsSoldOut(Boolean(item.is_sold_out));
     } else {
       setName('');
@@ -71,7 +75,7 @@ export function MenuItemModal({
       setGstRate('');
       setHsnCode('');
       setInvProductId('');
-      setDescription('');
+      setShortDescription('');
       setIsSoldOut(false);
     }
   }, [open, item]);
@@ -111,6 +115,16 @@ export function MenuItemModal({
       return;
     }
 
+    const trimmedShortDescription = shortDescription.trim();
+    const initialShortDescription = (
+      item
+        ? item.short_description !== undefined
+          ? (item.short_description ?? '')
+          : (item.description ?? '')
+        : ''
+    ).trim();
+    const shortDescriptionChanged = Boolean(item) && trimmedShortDescription !== initialShortDescription;
+
     const payload: UpsertMenuItemRequest = {
       name: trimmedName,
       category: trimmedCategory,
@@ -121,7 +135,13 @@ export function MenuItemModal({
       hsn_code: hsnCode.trim() || null,
       inv_product_id: invProductId || null,
       is_sold_out: isSoldOut,
-      ...(description.trim() ? { description: description.trim() } : {}),
+      ...(item
+        ? shortDescriptionChanged
+          ? { short_description: trimmedShortDescription || null }
+          : {}
+        : trimmedShortDescription
+          ? { short_description: trimmedShortDescription }
+          : {}),
     };
 
     setSubmitting(true);
@@ -309,16 +329,19 @@ export function MenuItemModal({
           </div>
 
           <div className="sm:col-span-2">
-            <label htmlFor="menu-item-description" className="block text-xs font-medium text-slate-700">
-              Description <span className="font-normal text-slate-400">(optional)</span>
+            <label
+              htmlFor="menu-item-short-description"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Short Description <span className="font-normal text-slate-400">(optional)</span>
             </label>
             <textarea
-              id="menu-item-description"
+              id="menu-item-short-description"
               rows={2}
               maxLength={300}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short description for students and faculty..."
+              value={shortDescription}
+              onChange={(e) => setShortDescription(e.target.value)}
+              placeholder="Enter a short description for this menu item..."
               className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"
             />
           </div>

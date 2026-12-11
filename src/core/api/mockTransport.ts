@@ -643,6 +643,7 @@ export function createMockTransport(): ApiTransport {
       id: 'mi-1',
       canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
       name: 'Masala Dosa',
+      short_description: 'Crisp fermented rice crepe filled with spiced potato masala and served with chutney.',
       category: 'South Indian',
       price: 55,
       is_veg: true,
@@ -656,6 +657,7 @@ export function createMockTransport(): ApiTransport {
       id: 'mi-2',
       canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
       name: 'Chicken Biryani Bowl',
+      short_description: 'Aromatic basmati rice layered with marinated chicken and raita.',
       category: 'Meals & Bowls',
       price: 140,
       is_veg: false,
@@ -669,6 +671,7 @@ export function createMockTransport(): ApiTransport {
       id: 'mi-3',
       canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
       name: 'Paneer Tikka Roll',
+      short_description: 'Char-grilled cottage cheese wrapped in flaky paratha with mint sauce.',
       category: 'Quick Bites',
       price: 90,
       is_veg: true,
@@ -682,6 +685,7 @@ export function createMockTransport(): ApiTransport {
       id: 'mi-4',
       canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
       name: 'Filter Coffee',
+      short_description: null,
       category: 'Beverages',
       price: 25,
       is_veg: true,
@@ -695,6 +699,7 @@ export function createMockTransport(): ApiTransport {
       id: 'mi-5',
       canteen_id: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
       name: 'Samosa Chaat',
+      short_description: 'Crushed crispy samosas topped with spiced chickpeas, yogurt, and tamarind drizzle.',
       category: 'Snacks',
       price: 45,
       is_veg: true,
@@ -1452,6 +1457,100 @@ export function createMockTransport(): ApiTransport {
 
         if (path === '/api/v1/canteens/items' && method === 'GET') {
           return menuItems.filter((m) => m.canteen_id === canteenId) as T;
+        }
+
+        const canteenItemsListMatch = /^\/api\/v1\/canteens\/([^/]+)\/items\/?$/.exec(path);
+        if (canteenItemsListMatch && method === 'GET') {
+          return menuItems.filter((m) => m.canteen_id === canteenItemsListMatch[1]) as T;
+        }
+
+        if (canteenItemsListMatch && method === 'POST') {
+          const payload = options.body as {
+            name: string;
+            category: string;
+            price: number;
+            veg_non_veg: 'VEG' | 'NON_VEG' | 'EGG';
+            prep_time_minutes: number;
+            gst_rate_percent?: number | null;
+            hsn_code?: string | null;
+            inv_product_id?: string | null;
+            is_sold_out?: boolean;
+            short_description?: string | null;
+            description?: string;
+          };
+          const created: MenuItemDto = {
+            id: crypto.randomUUID(),
+            canteen_id: canteenItemsListMatch[1]!,
+            name: payload.name.trim(),
+            short_description:
+              payload.short_description?.trim() || payload.description?.trim() || null,
+            category: payload.category.trim(),
+            price: payload.price,
+            veg_non_veg: payload.veg_non_veg,
+            is_veg: payload.veg_non_veg === 'VEG',
+            prep_time_minutes: payload.prep_time_minutes,
+            gst_rate_percent: payload.gst_rate_percent ?? null,
+            hsn_code: payload.hsn_code ?? null,
+            inv_product_id: payload.inv_product_id ?? null,
+            is_sold_out: Boolean(payload.is_sold_out),
+            is_special: false,
+            special_tag: null,
+            special_expires_at: null,
+            updated_at: new Date().toISOString(),
+          };
+          menuItems.unshift(created);
+          return { ...created } as T;
+        }
+
+        const canteenItemDetailMatch = /^\/api\/v1\/canteens\/([^/]+)\/items\/([^/]+)\/?$/.exec(
+          path,
+        );
+        if (canteenItemDetailMatch && method === 'PATCH') {
+          const [, targetCanteenId, targetItemId] = canteenItemDetailMatch;
+          const item = menuItems.find(
+            (m) => m.id === targetItemId && m.canteen_id === targetCanteenId,
+          );
+          if (!item) throw normalizeApiError(404, { error: 'Menu item not found.' });
+          const payload = options.body as Record<string, unknown>;
+          if (typeof payload.name === 'string') item.name = payload.name.trim();
+          if (typeof payload.category === 'string') item.category = payload.category.trim();
+          if (typeof payload.price === 'number') item.price = payload.price;
+          if (typeof payload.veg_non_veg === 'string') {
+            item.veg_non_veg = payload.veg_non_veg;
+            item.is_veg = payload.veg_non_veg === 'VEG';
+          }
+          if (typeof payload.prep_time_minutes === 'number') {
+            item.prep_time_minutes = payload.prep_time_minutes;
+          }
+          if ('gst_rate_percent' in payload) {
+            item.gst_rate_percent = (payload.gst_rate_percent as number | null) ?? null;
+          }
+          if ('hsn_code' in payload) {
+            item.hsn_code = (payload.hsn_code as string | null) ?? null;
+          }
+          if ('inv_product_id' in payload) {
+            item.inv_product_id = (payload.inv_product_id as string | null) ?? null;
+          }
+          if (typeof payload.is_sold_out === 'boolean') {
+            item.is_sold_out = payload.is_sold_out;
+          }
+          if ('short_description' in payload) {
+            const rawShort = payload.short_description;
+            item.short_description =
+              typeof rawShort === 'string' ? rawShort.trim() || null : null;
+          }
+          item.updated_at = new Date().toISOString();
+          return { ...item } as T;
+        }
+
+        if (canteenItemDetailMatch && method === 'DELETE') {
+          const [, targetCanteenId, targetItemId] = canteenItemDetailMatch;
+          const idx = menuItems.findIndex(
+            (m) => m.id === targetItemId && m.canteen_id === targetCanteenId,
+          );
+          if (idx === -1) throw normalizeApiError(404, { error: 'Menu item not found.' });
+          menuItems.splice(idx, 1);
+          return undefined as T;
         }
 
         const specialMatch = /^\/api\/v1\/canteens\/items\/([^/]+)\/special$/.exec(path);

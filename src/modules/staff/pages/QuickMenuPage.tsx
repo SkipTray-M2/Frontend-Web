@@ -107,7 +107,13 @@ export function QuickMenuPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
-      if (q && !item.name.toLowerCase().includes(q) && !item.category.toLowerCase().includes(q)) {
+      const shortDesc = (item.short_description ?? item.description ?? '').toLowerCase();
+      if (
+        q &&
+        !item.name.toLowerCase().includes(q) &&
+        !item.category.toLowerCase().includes(q) &&
+        !shortDesc.includes(q)
+      ) {
         return false;
       }
       if (categoryFilter && item.category !== categoryFilter) return false;
@@ -148,11 +154,12 @@ export function QuickMenuPage() {
         const isVeg = row.veg_non_veg
           ? row.veg_non_veg.toUpperCase() === 'VEG'
           : Boolean(row.is_veg);
+        const shortDesc = (row.short_description ?? row.description ?? '').trim();
         return (
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-start gap-2.5">
             <span
               title={isVeg ? 'Veg' : 'Non-Veg'}
-              className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border ${
+              className={`mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border ${
                 isVeg ? 'border-emerald-600' : 'border-rose-600'
               }`}
             >
@@ -162,9 +169,12 @@ export function QuickMenuPage() {
                 }`}
               />
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="font-medium text-slate-900">{row.name}</p>
-              <p className="text-xs text-slate-500">{row.category}</p>
+              {shortDesc && (
+                <p className="mt-0.5 line-clamp-2 max-w-md text-xs text-slate-500">{shortDesc}</p>
+              )}
+              <p className="mt-0.5 text-xs text-slate-400">{row.category}</p>
             </div>
           </div>
         );
