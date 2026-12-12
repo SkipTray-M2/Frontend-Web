@@ -3,7 +3,7 @@ import { loadEnv } from '../config/env';
 
 const memoryStore = new Map<string, string>();
 
-const inMemoryStorage: SupportedStorage = {
+const fallbackMemoryStorage: SupportedStorage = {
   getItem: (key: string) => memoryStore.get(key) ?? null,
   setItem: (key: string, value: string) => {
     memoryStore.set(key, value);
@@ -12,6 +12,20 @@ const inMemoryStorage: SupportedStorage = {
     memoryStore.delete(key);
   },
 };
+
+function getPersistentStorage(): SupportedStorage {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const testKey = '__skiptray_storage_test__';
+      window.localStorage.setItem(testKey, '1');
+      window.localStorage.removeItem(testKey);
+      return window.localStorage;
+    } catch {
+      return fallbackMemoryStorage;
+    }
+  }
+  return fallbackMemoryStorage;
+}
 
 let cachedClient: SupabaseClient | null = null;
 
@@ -25,10 +39,10 @@ export function getSupabaseClient(): SupabaseClient {
 
   cachedClient = createClient(env.supabaseUrl, env.supabaseAnonKey, {
     auth: {
-      storage: inMemoryStorage,
+      storage: getPersistentStorage(),
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: false,
+      detectSessionInUrl: true,
     },
   });
   return cachedClient;

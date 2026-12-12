@@ -6,6 +6,9 @@ interface CopyableFieldProps {
   value: string;
   monospace?: boolean;
   compact?: boolean;
+  copyLabel?: string;
+  onCopied?: () => void;
+  onCopyError?: (message: string) => void;
 }
 
 export function CopyableField({
@@ -13,16 +16,25 @@ export function CopyableField({
   value,
   monospace = true,
   compact = false,
+  copyLabel = 'Copy',
+  onCopied,
+  onCopyError,
 }: CopyableFieldProps) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const handleCopy = async () => {
+    setCopyError(null);
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
+      onCopied?.();
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
+      const msg = 'Unable to copy to clipboard. Please copy the value manually.';
       setCopied(false);
+      setCopyError(msg);
+      onCopyError?.(msg);
     }
   };
 
@@ -70,11 +82,12 @@ export function CopyableField({
           ) : (
             <>
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              Copy
+              {copyLabel}
             </>
           )}
         </button>
       </div>
+      {copyError && <p className="mt-1 text-xs text-rose-600">{copyError}</p>}
     </div>
   );
 }

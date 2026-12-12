@@ -18,6 +18,7 @@ function toAuthSession(session: {
 export function createSupabaseAuthAdapter(): AuthAdapter {
   const supabase = getSupabaseClient();
   let signOutInFlight: Promise<void> | null = null;
+  let refreshInFlight: Promise<AuthSession | null> | null = null;
 
   return {
     async getSession() {
@@ -26,6 +27,23 @@ export function createSupabaseAuthAdapter(): AuthAdapter {
         throw new Error(error.message);
       }
       return toAuthSession(data.session);
+    },
+
+    async refreshSession() {
+      if (!refreshInFlight) {
+        refreshInFlight = supabase.auth
+          .refreshSession()
+          .then(({ data, error }) => {
+            if (error) {
+              return null;
+            }
+            return toAuthSession(data.session);
+          })
+          .finally(() => {
+            refreshInFlight = null;
+          });
+      }
+      return refreshInFlight;
     },
 
     async signInWithPassword(email: string, password: string) {

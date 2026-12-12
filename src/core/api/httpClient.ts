@@ -1,7 +1,6 @@
 import type { ApiErrorEnvelope } from '../../types/common';
 import { getAuthAdapter } from '../auth/authAdapter';
 import { isMockModeEnabled } from '../config/env';
-import { getSupabaseClient } from '../supabase/client';
 import { isTenantInactiveError, normalizeApiError } from './errors';
 import {
   getActiveTenantSlug,
@@ -93,13 +92,11 @@ export function createHttpTransport(baseUrl: string): ApiTransport {
         throw normalizeApiError(0);
       }
 
-      if (response.status === 401 && !isMockModeEnabled()) {
+      if (response.status === 401 && !isMockModeEnabled() && authAdapter.refreshSession) {
         try {
-          const supabase = getSupabaseClient();
-          const { data: refreshData, error: refreshError } =
-            await supabase.auth.refreshSession();
-          const refreshedToken = refreshData.session?.access_token;
-          if (!refreshError && refreshedToken) {
+          const refreshedSession = await authAdapter.refreshSession();
+          const refreshedToken = refreshedSession?.access_token;
+          if (refreshedToken) {
             response = await executeFetch(refreshedToken);
           }
         } catch {

@@ -21,7 +21,8 @@ import {
   type TableColumn,
 } from '../../../components/ui';
 import { getErrorMessage } from '../../../core/api';
-import { formatAuditTimestamp } from '../../../core/utils/formatters';
+import { useTenant } from '../../../core/tenant';
+import { formatAuditTimestamp, formatGuestExpiry } from '../../../core/utils/formatters';
 import type { CampusUserDto, CampusUserRole } from '../../../types/accounts';
 import type { CanteenDto } from '../../../types/canteens';
 import type { PaginatedResponse } from '../../../types/common';
@@ -44,6 +45,8 @@ function getRoleTone(role: string): PillTone {
       return 'indigo';
     case 'TEACHER':
       return 'emerald';
+    case 'GUEST':
+      return 'indigo';
     default:
       return 'slate';
   }
@@ -51,6 +54,7 @@ function getRoleTone(role: string): PillTone {
 
 export function UsersPage() {
   const { pushToast } = useToast();
+  const { settings } = useTenant();
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<CampusUserRole | ''>('');
@@ -157,6 +161,30 @@ export function UsersPage() {
           tone={row.must_change_password ? 'amber' : 'emerald'}
         />
       ),
+    },
+    {
+      key: 'expiration',
+      header: 'Expiration',
+      render: (row) => {
+        if (row.role !== 'GUEST') {
+          return <span className="text-xs text-slate-400">—</span>;
+        }
+        if (!row.guest_expires_at) {
+          return <span className="text-xs text-slate-500">N/A</span>;
+        }
+        const parsed = new Date(row.guest_expires_at);
+        const isExpired =
+          row.is_expired === true ||
+          (!Number.isNaN(parsed.getTime()) && parsed.getTime() <= Date.now());
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-slate-700 tabular-nums">
+              {formatGuestExpiry(row.guest_expires_at, settings.timezone)}
+            </span>
+            {isExpired && <StatusPill label="EXPIRED" tone="rose" />}
+          </div>
+        );
+      },
     },
     {
       key: 'created_at',

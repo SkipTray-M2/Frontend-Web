@@ -13,6 +13,32 @@ export function formatAuditTimestamp(iso?: string | null): string {
   }).format(date);
 }
 
+export function formatGuestExpiry(iso?: string | null, timeZone?: string): string {
+  if (!iso) return 'N/A';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Invalid timestamp';
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      ...(timeZone ? { timeZone, timeZoneName: 'short' } : {}),
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(date);
+  }
+}
+
 function getTenantDomainSuffix(cleanSlug?: string): string {
   if (typeof window === 'undefined' || !window.location?.hostname) {
     return 'localhost';

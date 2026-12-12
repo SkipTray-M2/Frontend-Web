@@ -10,9 +10,16 @@ import {
   useToast,
 } from '../../../components/ui';
 import { AppApiError, getErrorMessage } from '../../../core/api';
+import { useTenant } from '../../../core/tenant';
+import { formatGuestExpiry } from '../../../core/utils/formatters';
 import { isValidEmail } from '../../../core/utils/validators';
 import type { CampusUserDto, CampusUserRole } from '../../../types/accounts';
 import type { CanteenDto } from '../../../types/canteens';
+
+function toLocalDatetimeInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 const CAMPUS_ROLES: { value: CampusUserRole; label: string }[] = [
   { value: 'STUDENT', label: 'Student (STUDENT)' },
@@ -31,19 +38,23 @@ interface CreateUserModalProps {
 
 export function CreateUserModal({ open, canteens, onClose, onCreated }: CreateUserModalProps) {
   const { pushToast } = useToast();
+  const { settings } = useTenant();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<CampusUserRole>('STUDENT');
   const [canteenId, setCanteenId] = useState('');
+  const [guestExpiresAt, setGuestExpiresAt] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [guestExpiryError, setGuestExpiryError] = useState<string | null>(null);
   const [createdCredentials, setCreatedCredentials] = useState<{
     fullName: string;
     email: string;
     role: string;
     temporaryPassword?: string;
+    guestExpiresAt?: string | null;
   } | null>(null);
 
   useEffect(() => {
@@ -52,13 +63,25 @@ export function CreateUserModal({ open, canteens, onClose, onCreated }: CreateUs
     setEmail('');
     setRole('STUDENT');
     setCanteenId(canteens[0]?.id ?? '');
+    setGuestExpiresAt('');
     setSubmitting(false);
     setFormError(null);
     setEmailError(null);
+    setGuestExpiryError(null);
     setCreatedCredentials(null);
   }, [open, canteens]);
 
   const requiresCanteen = role === 'STAFF' || role === 'CANTEEN_ADMIN';
+  const isGuest = role === 'GUEST';
+  const minExpiryInput = toLocalDatetimeInputValue(new Date());
+
+  const handleRoleChange = (nextRole: CampusUserRole) => {
+    setRole(nextRole);
+    if (nextRole !== 'GUEST') {
+      setGuestExpiresAt('');
+      setGuestExpiryError(null);
+    }
+  };
 
   const handleClose = () => {
     if (submitting) return;
@@ -68,8 +91,10 @@ export function CreateUserModal({ open, canteens, onClose, onCreated }: CreateUs
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
     setFormError(null);
     setEmailError(null);
+    setGuestExpiryError(null);
 
     if (!fullName.trim()) {
       setFormError('Full name is required.');
@@ -84,6 +109,20 @@ export function CreateUserModal({ open, canteens, onClose, onCreated }: CreateUs
       return;
     }
 
+    let guestExpiresIso: string | undefined;
+    if (isGuest) {
+      if (!guestExpiresAt) {
+        setGuestExpiryError('Please select a valid future expiration date and time.');
+        return;
+      }
+      const parsedExpiry = new Date(guestExpiresAt);
+      if (Number.isNaN(parsedExpiry.getTime()) || parsedExpiry.getTime() <= Date.now()) {
+        setGuestExpiryError('Please select a valid future expiration date and time.');
+        return;
+      }
+      guestExpiresIso = parsedExpiry.toISOString();
+    }
+
     setSubmitting(true);
     try {
       const created = await createCampusUser({
@@ -91,15 +130,23 @@ export function CreateUserModal({ open, canteens, onClose, onCreated }: CreateUs
         full_name: fullName.trim(),
         role,
         canteen_id: requiresCanteen ? canteenId : null,
+        ...(isGuest && guestExpiresIso ? { guest_expires_at: guestExpiresIso } : {}),
       });
       pushToast(`User "${created.full_name}" onboarded.`, 'success');
       onCreated(created);
+      if (isGuest && !created.temporary_password) {
+        setFormError(
+          'Guest account was created, but the server did not return a temporary password.',
+        );
+        return;
+      }
       if (created.temporary_password) {
         setCreatedCredentials({
           fullName: created.full_name,
           email: created.email,
           role: created.role,
           temporaryPassword: created.temporary_password,
+          guestExpiresAt: isGuest ? (created.guest_expires_at ?? guestExpiresIso ?? null) : null,
         });
       } else {
         onClose();
@@ -115,13 +162,23 @@ export function CreateUserModal({ open, canteens, onClose, onCreated }: CreateUs
     }
   };
 
+  const isGuestSuccess = createdCredentials?.role === 'GUEST';
+
   return (
     <Modal
       open={open}
-      title={createdCredentials ? 'User Account Created' : 'Add Campus User'}
+      title={
+        createdCredentials
+          ? isGuestSuccess
+            ? 'Guest Account Created Successfully'
+            : 'User Account Created'
+          : 'Add Campus User'
+      }
       description={
         createdCredentials
-          ? 'Share these onboarding credentials securely with the user.'
+          ? isGuestSuccess
+            ? 'Share this one-time temporary password with the guest before closing.'
+            : 'Share these onboarding credentials securely with the user.'
           : 'Provision a Student, Teacher, Guest, Staff, or Canteen Admin account.'
       }
       onClose={handleClose}
@@ -129,7 +186,7 @@ export function CreateUserModal({ open, canteens, onClose, onCreated }: CreateUs
       footer={
         createdCredentials ? (
           <Button variant="primary" onClick={handleClose}>
-            Done
+            {isGuestSuccess ? 'Close' : 'Done'}
           </Button>
         ) : (
           <>
@@ -163,12 +220,26 @@ export function CreateUserModal({ open, canteens, onClose, onCreated }: CreateUs
           </div>
 
           <div className="space-y-3">
+            <CopyableField label="Name" value={createdCredentials.fullName} monospace={false} />
             <CopyableField label="Email Address" value={createdCredentials.email} />
             {createdCredentials.temporaryPassword && (
               <CopyableField
                 label="Temporary Password"
                 value={createdCredentials.temporaryPassword}
+                copyLabel="Copy Password"
+                onCopied={() => pushToast('Temporary password copied to clipboard.', 'success')}
+                onCopyError={(msg) => pushToast(msg, 'error')}
               />
+            )}
+            {isGuestSuccess && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <p className="mb-0.5 text-xs font-medium text-slate-600">
+                  Guest Account Expiration
+                </p>
+                <p className="text-sm font-medium text-slate-900">
+                  {formatGuestExpiry(createdCredentials.guestExpiresAt, settings.timezone)}
+                </p>
+              </div>
             )}
           </div>
         </div>
@@ -218,9 +289,44 @@ export function CreateUserModal({ open, canteens, onClose, onCreated }: CreateUs
             id="campus-user-role"
             label="Role"
             value={role}
-            onChange={(val) => setRole(val as CampusUserRole)}
+            onChange={(val) => handleRoleChange(val as CampusUserRole)}
             options={CAMPUS_ROLES}
           />
+
+          {isGuest && (
+            <div>
+              <label
+                htmlFor="campus-user-guest-expiry"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Guest Account Expiry
+              </label>
+              <input
+                id="campus-user-guest-expiry"
+                name="guest_expires_at"
+                type="datetime-local"
+                required
+                min={minExpiryInput}
+                value={guestExpiresAt}
+                onChange={(e) => {
+                  setGuestExpiresAt(e.target.value);
+                  setGuestExpiryError(null);
+                }}
+                className={`mt-1.5 h-9 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 focus:ring-2 focus:outline-none ${
+                  guestExpiryError
+                    ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                    : 'border-slate-300 focus:border-[var(--color-primary)] focus:ring-[var(--color-primary-soft)]'
+                }`}
+              />
+              {guestExpiryError ? (
+                <p className="mt-1 text-xs text-rose-600">{guestExpiryError}</p>
+              ) : (
+                <p className="mt-1 text-xs text-slate-500">
+                  Select a future date and time when this guest account will automatically expire.
+                </p>
+              )}
+            </div>
+          )}
 
           {requiresCanteen && (
             <SelectFilter

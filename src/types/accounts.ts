@@ -142,6 +142,8 @@ export interface CampusUserDto {
   role: CampusUserRole | UserRole;
   canteen_id: string | null;
   canteen_name?: string | null;
+  guest_expires_at?: string | null;
+  is_expired?: boolean;
   is_active?: boolean;
   must_change_password?: boolean;
   created_at: string;
@@ -158,6 +160,7 @@ export interface CreateCampusUserRequest {
   full_name: string;
   role: CampusUserRole;
   canteen_id?: string | null;
+  guest_expires_at?: string;
 }
 
 export interface CreateCampusUserResponse extends CampusUserDto {
