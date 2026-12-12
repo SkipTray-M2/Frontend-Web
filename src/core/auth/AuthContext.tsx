@@ -76,24 +76,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (shouldRefresh) {
+        if (authAdapter.refreshSession) {
+          try {
+            await authAdapter.refreshSession();
+          } catch {
+            // Fall through to backend session verification
+          }
+        }
         try {
           await refreshAuthSession();
-        } catch (err) {
-          if (err instanceof AppApiError && err.status === 401) {
-            setActiveTenantSlug(null);
-            setProfile(null);
-            await authAdapter.signOut();
-            updateStatus('unauthenticated');
-            return null;
-          }
-          if (err instanceof AppApiError && err.status === 403) {
-            isRoleGateSignOutRef.current = true;
-            setActiveTenantSlug(null);
-            updateStatus('forbidden');
-            setProfile(null);
-            await authAdapter.signOut();
-            return null;
-          }
+        } catch {
+          // Backend verification via getMe() below decides 401/403 vs transient network error
         }
       }
 

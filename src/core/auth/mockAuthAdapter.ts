@@ -1,6 +1,31 @@
 import type { AuthAdapter, AuthEvent, AuthSession } from './authAdapter';
 
-let currentSession: AuthSession | null = null;
+const MOCK_SESSION_STORAGE_KEY = 'skiptray_mock_auth_session';
+
+function readStoredMockSession(): AuthSession | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(MOCK_SESSION_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as AuthSession) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredMockSession(session: AuthSession | null): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    if (session) {
+      window.localStorage.setItem(MOCK_SESSION_STORAGE_KEY, JSON.stringify(session));
+    } else {
+      window.localStorage.removeItem(MOCK_SESSION_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
+let currentSession: AuthSession | null = readStoredMockSession();
 const listeners = new Set<(event: AuthEvent, session: AuthSession | null) => void>();
 
 function emit(event: AuthEvent, session: AuthSession | null) {
@@ -10,6 +35,19 @@ function emit(event: AuthEvent, session: AuthSession | null) {
 export function createMockAuthAdapter(): AuthAdapter {
   return {
     async getSession() {
+      if (!currentSession) {
+        currentSession = readStoredMockSession();
+      }
+      return currentSession;
+    },
+
+    async refreshSession() {
+      if (!currentSession) {
+        currentSession = readStoredMockSession();
+      }
+      if (!currentSession || currentSession.access_token === 'mock-expired-token') {
+        return null;
+      }
       return currentSession;
     },
 
@@ -54,12 +92,14 @@ export function createMockAuthAdapter(): AuthAdapter {
           user: { id: '11111111-1111-4111-8111-111111111111', email: normalized },
         };
       }
+      writeStoredMockSession(currentSession);
       emit('SIGNED_IN', currentSession);
       return currentSession;
     },
 
     async signOut() {
       currentSession = null;
+      writeStoredMockSession(null);
       emit('SIGNED_OUT', null);
     },
 

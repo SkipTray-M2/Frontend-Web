@@ -18,7 +18,7 @@ function PreserveSearchRedirect({ to }: { to: string }) {
 }
 
 function RoleHomeRedirect() {
-  const { status, profile } = useAuth();
+  const { status, isHydratingAuth, profile } = useAuth();
   const { tenantStatus } = useTenant();
 
   const isCampusLoading =
@@ -27,7 +27,7 @@ function RoleHomeRedirect() {
     profile.role !== 'SUPER_ADMIN' &&
     tenantStatus === 'loading';
 
-  if (status === 'loading' || isCampusLoading) {
+  if (isHydratingAuth || status === 'loading' || isCampusLoading) {
     return <PortalShellSkeleton message="Loading SkipTray portal..." />;
   }
 

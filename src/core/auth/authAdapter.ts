@@ -13,6 +13,7 @@ export type AuthEvent = 'SIGNED_IN' | 'SIGNED_OUT' | 'TOKEN_REFRESHED';
 
 export interface AuthAdapter {
   getSession(): Promise<AuthSession | null>;
+  refreshSession?(): Promise<AuthSession | null>;
   signInWithPassword(email: string, password: string): Promise<AuthSession>;
   signOut(): Promise<void>;
   onAuthStateChange(
