@@ -1394,6 +1394,20 @@ export function createMockTransport(): ApiTransport {
               error: `A valid canteen_id is required for ${payload.role} accounts.`,
             });
           }
+          if (payload.role === 'GUEST') {
+            const parsedExpiry = payload.guest_expires_at
+              ? new Date(payload.guest_expires_at)
+              : null;
+            if (
+              !parsedExpiry ||
+              Number.isNaN(parsedExpiry.getTime()) ||
+              parsedExpiry.getTime() <= Date.now()
+            ) {
+              throw normalizeApiError(400, {
+                error: 'Please select a valid future expiration date and time.',
+              });
+            }
+          }
           const createdId = crypto.randomUUID();
           const createdAt = new Date().toISOString();
           const tempPw = generateTempPassword();
@@ -1406,6 +1420,9 @@ export function createMockTransport(): ApiTransport {
             role: payload.role,
             canteen_id: linkedCanteen?.id ?? null,
             canteen_name: linkedCanteen?.name ?? null,
+            ...(payload.role === 'GUEST' && payload.guest_expires_at
+              ? { guest_expires_at: payload.guest_expires_at, is_expired: false }
+              : {}),
             is_active: true,
             must_change_password: true,
             created_at: createdAt,
